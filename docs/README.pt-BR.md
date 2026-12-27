@@ -73,7 +73,7 @@ Se você mesmo compila o trainer, exclua a pasta `build` do mesmo jeito.
 
 - **Atalhos para opções.** Clique com o botão direito em uma opção em qualquer aba, ou use **Configurações > Atalhos de opções**, e aperte uma tecla (combinações com Ctrl, Shift e Alt também funcionam). A tecla passa a ligar e desligar essa opção dentro do jogo, e uma mensagem curta no jogo mostra o novo estado. Ótimo para o **Super pulo** (aba Jogador) e a **Munição explosiva** (aba Armas), as duas trazidas do Kerosene.
 
-- **Teleporte para contatos.** A seção **Contatos** da aba Mapa tem um botão para cada um: **Teleportar para Yasmani**, **Tyrone**, **Randy** e **Moses**, chegando no mesmo lugar que um waypoint no ícone deles no mapa. Clique com o botão direito em um botão para definir um atalho, como nas opções. Em uma instalação nova, eles já vêm em **Ctrl+F1** a **Ctrl+F4**, nessa ordem.
+- **Teleporte para contatos.** A seção **Contatos** da aba Mapa tem um botão para cada um: **Teleportar para Yasmani**, **Tyrone**, **Randy** e **Moses**, chegando no mesmo lugar que um waypoint no ícone deles no mapa. Clique com o botão direito em um botão para definir um atalho, como nas opções. Em uma instalação nova, eles já vêm em **Ctrl+1** a **Ctrl+4**, nessa ordem.
 
 - **Ativar favoritos ao iniciar.** Na aba Favoritos, marque **Ativar automaticamente as opções favoritas ao iniciar o trainer**. Quando o jogo estiver pronto, seus favoritos são ativados um de cada vez.
 

@@ -73,7 +73,7 @@ Si compilas el trainer tú mismo, excluye la carpeta `build` de la misma forma.
 
 - **Atajos para opciones.** Haz clic derecho en una opción en cualquier pestaña, o usa **Ajustes > Atajos de opciones**, y pulsa una tecla (también sirven combinaciones con Ctrl, Mayús y Alt). La tecla activa y desactiva esa opción desde el juego, y un mensaje breve en el juego muestra el nuevo estado. Ideal para el **Supersalto** (pestaña Jugador) y la **Munición explosiva** (pestaña Armas), ambos traídos de Kerosene.
 
-- **Teletransporte a contactos.** La sección **Contactos** de la pestaña Mapa tiene un botón para cada uno: **Teletransportarse a Yasmani**, **Tyrone**, **Randy** y **Moses**, con la misma llegada que un punto de ruta en su icono del mapa. Haz clic derecho en un botón para asignarle un atajo, como en las opciones. En una instalación nueva están en **Ctrl+F1** a **Ctrl+F4**, en ese orden.
+- **Teletransporte a contactos.** La sección **Contactos** de la pestaña Mapa tiene un botón para cada uno: **Teletransportarse a Yasmani**, **Tyrone**, **Randy** y **Moses**, con la misma llegada que un punto de ruta en su icono del mapa. Haz clic derecho en un botón para asignarle un atajo, como en las opciones. En una instalación nueva están en **Ctrl+1** a **Ctrl+4**, en ese orden.
 
 - **Activar favoritos al iniciar.** En la pestaña Favoritos, marca **Activar automáticamente las opciones favoritas al iniciar el trainer**. Cuando el juego esté listo, tus favoritos se activan uno a uno.
 

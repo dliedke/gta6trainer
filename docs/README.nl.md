@@ -73,7 +73,7 @@ Bouw je de trainer zelf, sluit dan de map `build` op dezelfde manier uit.
 
 - **Sneltoetsen voor opties.** Klik met de rechtermuisknop op een optie op een willekeurig tabblad, of gebruik **Instellingen > Sneltoetsen voor opties**, en druk op een toets (combinaties met Ctrl, Shift en Alt werken ook). De toets zet die optie dan in het spel aan en uit, en een kort bericht in het spel toont de nieuwe stand. Handig voor **Supersprong** (tabblad Speler) en **Explosieve munitie** (tabblad Wapens), allebei overgenomen uit Kerosene.
 
-- **Teleporteren naar contacten.** Het onderdeel **Contacten** op het tabblad Kaart heeft een knop voor elk: **Teleporteren naar Yasmani**, **Tyrone**, **Randy** en **Moses**, met dezelfde aankomst als een waypoint op hun kaartpictogram. Klik met de rechtermuisknop op een knop om er een sneltoets aan te geven, zoals bij de opties. Bij een nieuwe installatie zitten ze in die volgorde op **Ctrl+F1** tot en met **Ctrl+F4**.
+- **Teleporteren naar contacten.** Het onderdeel **Contacten** op het tabblad Kaart heeft een knop voor elk: **Teleporteren naar Yasmani**, **Tyrone**, **Randy** en **Moses**, met dezelfde aankomst als een waypoint op hun kaartpictogram. Klik met de rechtermuisknop op een knop om er een sneltoets aan te geven, zoals bij de opties. Bij een nieuwe installatie zitten ze in die volgorde op **Ctrl+1** tot en met **Ctrl+4**.
 
 - **Favorieten aanzetten bij het starten.** Vink op het tabblad Favorieten **Favoriete opties automatisch inschakelen bij het starten van de trainer** aan. Zodra het spel klaar is, gaan je favorieten een voor een aan.
 

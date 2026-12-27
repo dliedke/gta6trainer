@@ -1593,15 +1593,15 @@ private:
         return !failure;
     }
 
-    // Ctrl+F1 to Ctrl+F4 teleport to the contacts. Only for new players: a key that suddenly
-    // teleports would surprise the others.
+    // Ctrl+1 to Ctrl+4 teleport to the contacts (Ctrl+F1 to Ctrl+F4 clash with Kerosene). Only for
+    // new players: a key that suddenly teleports would surprise the others.
     void set_default_hotkeys() {
         constexpr Action contacts[]{Action::TeleportYasmani, Action::TeleportTyrone,
             Action::TeleportRandy, Action::TeleportMoses};
         for (std::size_t i = 0; i < std::size(contacts); ++i)
-            option_hotkeys_.push_back({contacts[i], VK_F1 + static_cast<UINT>(i), kHotkeyCtrl});
+            option_hotkeys_.push_back({contacts[i], '1' + static_cast<UINT>(i), kHotkeyCtrl});
         save_option_hotkeys();
-        gta6master_log::write("Option hotkeys: first run, Ctrl+F1 to Ctrl+F4 teleport to the contacts.");
+        gta6master_log::write("Option hotkeys: first run, Ctrl+1 to Ctrl+4 teleport to the contacts.");
     }
 
     // "god_mode=7A,super_jump=178": the id, then (modifiers << 8 | key) in hex.

@@ -73,7 +73,7 @@ If you build the trainer yourself, exclude the `build` folder in the same way.
 
 - **Hotkeys for options.** Right-click an option in any tab, or use **Settings > Option hotkeys**, and press a key (Ctrl, Shift and Alt combinations work too). The key then switches that option on and off from the game, and a short message in the game shows the new state. Good for **Super jump** (Player tab) and **Explosive ammo** (Weapons tab), both ported from Kerosene.
 
-- **Teleport to contacts.** The Map tab's **Contacts** section has one button each for **Teleport to Yasmani**, **Tyrone**, **Randy** and **Moses**, landing where a waypoint on their map icon does. Right-click a button to give it a hotkey, as for the options. On a new install they are on **Ctrl+F1** to **Ctrl+F4**, in that order.
+- **Teleport to contacts.** The Map tab's **Contacts** section has one button each for **Teleport to Yasmani**, **Tyrone**, **Randy** and **Moses**, landing where a waypoint on their map icon does. Right-click a button to give it a hotkey, as for the options. On a new install they are on **Ctrl+1** to **Ctrl+4**, in that order.
 
 - **Turn on favorites at startup.** In the Favorites tab, check **Turn on favorite options automatically when the trainer starts**. After the game is ready, your favorite options switch on one at a time.
 

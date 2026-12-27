@@ -73,7 +73,7 @@ Si vous compilez le trainer vous-même, excluez le dossier `build` de la même f
 
 - **Raccourcis pour les options.** Faites un clic droit sur une option dans n’importe quel onglet, ou utilisez **Paramètres > Raccourcis des options**, puis appuyez sur une touche (les combinaisons avec Ctrl, Maj et Alt fonctionnent aussi). La touche active et désactive alors l’option depuis le jeu, et un court message dans le jeu indique le nouvel état. Idéal pour le **Super saut** (onglet Joueur) et les **Munitions explosives** (onglet Armes), tous deux repris de Kerosene.
 
-- **Téléportation vers les contacts.** La section **Contacts** de l’onglet Carte a un bouton pour chacun : **Se téléporter chez Yasmani**, **Tyrone**, **Randy** et **Moses**, avec la même arrivée qu’un point de passage sur leur icône de la carte. Faites un clic droit sur un bouton pour lui attribuer un raccourci, comme pour les options. Sur une nouvelle installation, ils sont sur **Ctrl+F1** à **Ctrl+F4**, dans cet ordre.
+- **Téléportation vers les contacts.** La section **Contacts** de l’onglet Carte a un bouton pour chacun : **Se téléporter chez Yasmani**, **Tyrone**, **Randy** et **Moses**, avec la même arrivée qu’un point de passage sur leur icône de la carte. Faites un clic droit sur un bouton pour lui attribuer un raccourci, comme pour les options. Sur une nouvelle installation, ils sont sur **Ctrl+1** à **Ctrl+4**, dans cet ordre.
 
 - **Activer les favoris au démarrage.** Dans l’onglet Favoris, cochez **Activer automatiquement les options favorites au démarrage du trainer**. Une fois le jeu prêt, vos favoris s’activent un par un.
 

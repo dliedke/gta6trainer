@@ -73,7 +73,7 @@ Wenn du den Trainer selbst baust, schließe den Ordner `build` genauso aus.
 
 - **Tasten für Optionen.** Klicke eine Option in einem beliebigen Tab mit der rechten Maustaste an oder nutze **Einstellungen > Tasten für Optionen** und drücke eine Taste (auch Kombinationen mit Strg, Umschalt und Alt). Die Taste schaltet die Option dann im Spiel ein und aus, und eine kurze Meldung im Spiel zeigt den neuen Zustand. Praktisch für **Supersprung** (Tab Spieler) und **Explosive Munition** (Tab Waffen), beide aus Kerosene übernommen.
 
-- **Zu Kontakten teleportieren.** Der Abschnitt **Kontakte** im Tab Karte hat je eine Schaltfläche **Zu Yasmani teleportieren**, **Tyrone**, **Randy** und **Moses**; du landest dort, wo ein Wegpunkt auf ihrem Kartensymbol dich hinbringt. Mit Rechtsklick gibst du einer Schaltfläche eine Taste, wie bei den Optionen. Bei einer Neuinstallation liegen sie in dieser Reihenfolge auf **Strg+F1** bis **Strg+F4**.
+- **Zu Kontakten teleportieren.** Der Abschnitt **Kontakte** im Tab Karte hat je eine Schaltfläche **Zu Yasmani teleportieren**, **Tyrone**, **Randy** und **Moses**; du landest dort, wo ein Wegpunkt auf ihrem Kartensymbol dich hinbringt. Mit Rechtsklick gibst du einer Schaltfläche eine Taste, wie bei den Optionen. Bei einer Neuinstallation liegen sie in dieser Reihenfolge auf **Strg+1** bis **Strg+4**.
 
 - **Favoriten beim Start einschalten.** Aktiviere im Tab Favoriten **Favorisierte Optionen beim Start des Trainers automatisch einschalten**. Sobald das Spiel bereit ist, werden deine Favoriten nacheinander eingeschaltet.
 

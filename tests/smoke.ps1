@@ -101,9 +101,9 @@ try {
         (Get-Content -LiteralPath $logFile -Raw).Contains('Trainer API smoke passed')
     } 'The Lua trainer option API did not pass in the test host.'
 
-    # A new user gets Ctrl+F1 to Ctrl+F4 for the contact teleports.
+    # A new user gets Ctrl+1 to Ctrl+4 for the contact teleports.
     $hotkeys = (Get-ItemProperty -LiteralPath $settings -ErrorAction SilentlyContinue).OptionHotkeys
-    if ($hotkeys -ne 'teleport_yasmani=170,teleport_tyrone=171,teleport_randy=172,teleport_moses=173') {
+    if ($hotkeys -ne 'teleport_yasmani=131,teleport_tyrone=132,teleport_randy=133,teleport_moses=134') {
         throw "The default hotkeys of a new user are wrong: '$hotkeys'."
     }
 

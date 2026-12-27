@@ -73,7 +73,7 @@ Se compili il trainer da te, escludi la cartella `build` allo stesso modo.
 
 - **Tasti rapidi per le opzioni.** Fai clic destro su un'opzione in qualsiasi scheda, oppure usa **Impostazioni > Tasti rapidi delle opzioni**, e premi un tasto (funzionano anche le combinazioni con Ctrl, Maiusc e Alt). Il tasto attiva e disattiva poi l'opzione dal gioco, e un breve messaggio nel gioco mostra il nuovo stato. Utile per il **Super salto** (scheda Giocatore) e le **Munizioni esplosive** (scheda Armi), entrambi presi da Kerosene.
 
-- **Teletrasporto dai contatti.** La sezione **Contatti** della scheda Mappa ha un pulsante per ciascuno: **Teletrasporto da Yasmani**, **Tyrone**, **Randy** e **Moses**, con lo stesso arrivo di un waypoint sulla loro icona della mappa. Fai clic destro su un pulsante per assegnargli un tasto rapido, come per le opzioni. In una nuova installazione sono su **Ctrl+F1** - **Ctrl+F4**, in quest’ordine.
+- **Teletrasporto dai contatti.** La sezione **Contatti** della scheda Mappa ha un pulsante per ciascuno: **Teletrasporto da Yasmani**, **Tyrone**, **Randy** e **Moses**, con lo stesso arrivo di un waypoint sulla loro icona della mappa. Fai clic destro su un pulsante per assegnargli un tasto rapido, come per le opzioni. In una nuova installazione sono su **Ctrl+1** - **Ctrl+4**, in quest’ordine.
 
 - **Attiva i preferiti all'avvio.** Nella scheda Preferiti, spunta **Attiva automaticamente le opzioni preferite all'avvio del trainer**. Quando il gioco è pronto, i preferiti si attivano uno alla volta.
 
