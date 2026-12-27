@@ -74,7 +74,6 @@ std::atomic<bool> g_menu_open{};
 std::atomic<float> g_speed{10.0f};
 std::atomic<int> g_transparency{60};
 std::atomic<bool> g_refresh_alpha{};
-std::atomic<bool> g_ctrl_for_hotkey{};
 
 // The rest is guarded by g_lock: the callback runs on the thread of the script it is in, while the
 // trainer's tick and cleanup run on the thread of UpdateAll.
@@ -269,28 +268,13 @@ void stop(bool put_down) noexcept {
     pad_filter::hold_movement(false);
 }
 
-// Switched off with a hotkey that has Ctrl in it: back up to where that Ctrl found it.
-void undo_hotkey_descent() noexcept {
-    const float descent = g_keys.hotkey_descent();
-    if (!g_ctrl_for_hotkey.exchange(false, std::memory_order_acq_rel) || !g_flight.on || descent < 0.1f ||
-        !exists(g_flight.entity)) return;
-    const auto at = coords(g_flight.entity);
-    if (!finite(at)) return;
-    place(g_flight.entity, Vec{at.x, at.y, at.z + descent, 0.0f});
-    char line[128];
-    std::snprintf(line, sizeof(line), "Noclip: the hotkey's Ctrl took it down %.1f m from z=%.1f; undone.",
-        descent, at.z + descent);
-    gta6master_log::write(line);
-}
-
 struct Input {
     float forward{}, side{}, up{};
-    float keys_up{};  // the part of `up` that comes from the keyboard
     float factor{1.0f};
 };
 
 VerticalKeys::Down vertical_keys() noexcept {
-    return {key_down(VK_SPACE), key_down('E'), key_down(VK_CONTROL), key_down('Q')};
+    return {key_down(VK_SPACE), key_down('E'), key_down('Q')};
 }
 
 Input read_input() noexcept {
@@ -303,7 +287,7 @@ Input read_input() noexcept {
     const auto key = [](int vk) { return key_down(vk) ? 1.0f : 0.0f; };
     input.forward = key('W') - key('S');
     input.side = key('D') - key('A');
-    input.up = input.keys_up = vertical;
+    input.up = vertical;
     bool fast = key_down(VK_SHIFT);
     // The runner turns the keyboard into a pad too (WASD the left stick, Shift A), so this adds
     // the same direction again; the clamp takes care of it. Its mouse buttons become the triggers.
@@ -343,7 +327,6 @@ void fly(float dt) noexcept {
     f.wanted.x += (-std::sin(yaw) * std::cos(pitch) * input.forward + std::cos(yaw) * input.side) * step;
     f.wanted.y += (std::cos(yaw) * std::cos(pitch) * input.forward + std::sin(yaw) * input.side) * step;
     f.wanted.z += (std::sin(pitch) * input.forward + input.up) * step;
-    g_keys.moved(input.keys_up * step, dt);
 
     freeze(f.entity, true);
     collide(f.entity, false, false);
@@ -398,7 +381,6 @@ void step() noexcept {
         end_landing();
     }
     if (unloading || !g_enabled.load(std::memory_order_acquire)) {
-        if (!unloading) undo_hotkey_descent();
         stop(unloading);
         if (unloading) end_landing();
         return;
@@ -426,7 +408,6 @@ void step() noexcept {
     if (!g_flight.on) grab(want, driving ? me : Ped{});
     if (!g_started) {
         g_started = true;
-        g_ctrl_for_hotkey.store(false, std::memory_order_release);
         g_keys.start(vertical_keys());
         dt = 0.0f;  // the time since the last frame is the time noclip was off
     }
@@ -478,8 +459,6 @@ void set_transparency(int percent) noexcept {
     g_transparency.store(std::clamp(percent, 0, 100), std::memory_order_release);
     g_refresh_alpha.store(true, std::memory_order_release);
 }
-
-void ctrl_was_for_hotkey() noexcept { g_ctrl_for_hotkey.store(true, std::memory_order_release); }
 
 void set_menu_open(bool open) noexcept { g_menu_open.store(open, std::memory_order_release); }
 

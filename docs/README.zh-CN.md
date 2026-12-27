@@ -65,7 +65,9 @@ Remove-MpPreference -ExclusionPath 'C:\Games\gta6trainer'
 
 - **体型。** 在属性页开启 **更改体型（实验性）**，拖动**脂肪**和**肌肉**滑块，即可分别让露西亚或杰森变胖、变瘦或更健壮。更改立即显示，且不会写入存档：关闭后恢复原本的体型。移植自 Kerosene，其方法源自 Modmee Character Editor 以及 KLVS 和 Z-ROX 的研究。
 
-- **穿墙飞行。** 在玩家页开启 **穿墙飞行**，或为它设置热键，即可步行或驾车穿过任何物体飞行。WASD 朝镜头方向移动，空格 / Ctrl 上升 / 下降，Shift 加速，Alt 减速。手柄：左摇杆移动，RT / LT 上升 / 下降，A 加速。飞行时屏幕底部会显示操作按键。下方可调节 **穿墙飞行速度** 和 **穿墙飞行透明度**。关闭后从当前位置落下，落地前不会受伤。移植自 [Kerosene](https://github.com/ACDevkit/Kerosene)。
+- **跳过卡住的任务。** 任务无法继续时，在世界页的 **任务** 部分点击 **跳过任务检查点**。任务会跳到下一个检查点；再按一次可继续跳到再下一个。请先在另一个存档位保存游戏。
+
+- **穿墙飞行。** 在玩家页开启 **穿墙飞行**，或为它设置热键，即可步行或驾车穿过任何物体飞行。WASD 朝镜头方向移动，空格 / Q 上升 / 下降，Shift 加速，Alt 减速。手柄：左摇杆移动，RT / LT 上升 / 下降，A 加速。飞行时屏幕底部会显示操作按键。下方可调节 **穿墙飞行速度** 和 **穿墙飞行透明度**。关闭后从当前位置落下，落地前不会受伤。移植自 [Kerosene](https://github.com/ACDevkit/Kerosene)。
 
 - **下雪。** 在世界页开启 **下雪（实验性）**。大片柔软的雪花飘落，无论白天还是夜晚，街道、屋顶、车辆和植物都会在几秒内变白。用 **降雪量** 和 **地面积雪** 滑块调节雪量。行人会留下脚印，车辆会留下轮胎印，有雪时不会下雨。关闭后积雪会融化。这只是视觉效果：路面不会变滑，但会占用一些性能。
 
@@ -148,6 +150,7 @@ ctest --test-dir build -C Release --output-on-failure
 - **[oakboat/gta6master](https://github.com/oakboat/gta6master)**（oakboat 及贡献者）是原版修改器，这里几乎所有内容都来自该项目。请为原项目点星支持。
 - **[Dear ImGui](https://github.com/ocornut/imgui)**、**[MinHook](https://github.com/TsudaKageyu/minhook)** 和 **[Lua](https://www.lua.org/)** 按各自许可证使用，许可证随发行 ZIP 一同提供。
 - 商店中部分住宅和商铺的地址基于 **[gtadb.org](https://map.gtadb.org)** 及贡献者的地点数据（[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)，已移至门前街道）以及 jeanropke 的 **[GTAVIMap](https://jeanropke.github.io/GTAVIMap/)**。
+- 跳过任务检查点的方法基于 joeplenty 的 **[Menyoo DX12](https://github.com/joeplenty/menyoo-dx12)**（MIT）。
 
 ## 提示：圆满结局
 

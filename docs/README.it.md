@@ -63,7 +63,9 @@ Se compili il trainer da te, escludi la cartella `build` allo stesso modo.
 
 - **Forma del corpo.** Nella scheda Attributi, attiva **Cambia la forma del corpo (sperimentale)** e sposta i cursori di **grasso** e **muscoli** per rendere Lucia o Jason più grassi, più magri o più muscolosi, ognuno per conto suo. Si vede subito e nulla finisce nel salvataggio: disattivandolo torna il corpo originale. Portato da Kerosene, che si basa sul Modmee Character Editor e sulle ricerche di KLVS e Z-ROX.
 
-- **Noclip.** Attiva **Noclip** nella scheda Giocatore, o assegnagli un tasto rapido, per volare attraverso tutto, a piedi o in un veicolo. WASD muove nella direzione della telecamera, Spazio / Ctrl per salire e scendere, Maiusc veloce, Alt lento. Controller: levetta sinistra, RT / LT per salire e scendere, A veloce. Durante il volo i comandi sono mostrati in fondo allo schermo. Subito sotto trovi **Velocità del noclip** e **Trasparenza del noclip**. Disattivandolo cadi da dove ti trovi, e nulla ti ferisce finché non atterri. Portato da [Kerosene](https://github.com/ACDevkit/Kerosene).
+- **Saltare una missione bloccata.** Quando una missione non va più avanti, premi **Salta checkpoint della missione** nella sezione **Missione** della scheda Mondo. La missione passa al checkpoint successivo; premi di nuovo per passare a quello dopo. Prima salva la partita in un altro slot.
+
+- **Noclip.** Attiva **Noclip** nella scheda Giocatore, o assegnagli un tasto rapido, per volare attraverso tutto, a piedi o in un veicolo. WASD muove nella direzione della telecamera, Spazio / Q per salire e scendere, Maiusc veloce, Alt lento. Controller: levetta sinistra, RT / LT per salire e scendere, A veloce. Durante il volo i comandi sono mostrati in fondo allo schermo. Subito sotto trovi **Velocità del noclip** e **Trasparenza del noclip**. Disattivandolo cadi da dove ti trovi, e nulla ti ferisce finché non atterri. Portato da [Kerosene](https://github.com/ACDevkit/Kerosene).
 
 - **Neve.** Attiva **Neve (sperimentale)** nella scheda Mondo. Cadono fiocchi grandi e soffici, e strade, tetti, auto e piante diventano bianchi in pochi secondi, di giorno e di notte. I cursori **Intensità della nevicata** e **Neve a terra** regolano la quantità. Le persone lasciano impronte e i veicoli tracce di pneumatici, e finché c'è la neve non piove. Quando la disattivi, la neve si scioglie. È solo un effetto visivo: le strade non diventano scivolose, e riduce un po' le prestazioni.
 
@@ -146,6 +148,7 @@ I programmi vengono creati in `build\bin\Release`. GitHub Actions crea anche uno
 - **[oakboat/gta6master](https://github.com/oakboat/gta6master)** di oakboat e collaboratori è il trainer originale. Quasi tutto qui viene da quel progetto. Lasciagli una stella e sostienilo.
 - **[Dear ImGui](https://github.com/ocornut/imgui)**, **[MinHook](https://github.com/TsudaKageyu/minhook)** e **[Lua](https://www.lua.org/)** sono usati secondo le rispettive licenze, incluse nello ZIP della release.
 - Gli indirizzi di alcune case e attività del negozio si basano sui dati dei luoghi di **[gtadb.org](https://map.gtadb.org)** e collaboratori ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), spostati sulla strada davanti) e su **[GTAVIMap](https://jeanropke.github.io/GTAVIMap/)** di jeanropke.
+- Il modo di saltare un checkpoint della missione si basa su **[Menyoo DX12](https://github.com/joeplenty/menyoo-dx12)** di joeplenty (MIT).
 
 ## Suggerimento: il finale felice
 

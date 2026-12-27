@@ -1,6 +1,5 @@
 #include "noclip_keys.hpp"
 
-#include <cmath>
 #include <cstdio>
 
 #define CHECK(condition) \
@@ -15,55 +14,23 @@ namespace {
 
 using noclip::VerticalKeys;
 constexpr VerticalKeys::Down kNone{};
-constexpr VerticalKeys::Down kSpace{true, false, false, false};
-constexpr VerticalKeys::Down kCtrl{false, false, true, false};
-constexpr VerticalKeys::Down kQ{false, false, false, true};
-constexpr VerticalKeys::Down kCtrlSpace{true, false, true, false};
-constexpr float kFrame = 1.0f / 60.0f;
-constexpr float kStep = 100.0f * kFrame;  // 100 m/s
-
-// Runs some frames the way noclip does; how far it went.
-float hold(VerticalKeys& keys, const VerticalKeys::Down& down, int frames) {
-    float height{};
-    for (int i = 0; i < frames; ++i) {
-        const float step = keys.read(down) * kStep;
-        keys.moved(step, kFrame);
-        height += step;
-    }
-    return height;
-}
-
-bool near(float a, float b) { return std::fabs(a - b) < 0.01f; }
+constexpr VerticalKeys::Down kSpace{true, false, false};
+constexpr VerticalKeys::Down kE{false, true, false};
+constexpr VerticalKeys::Down kQ{false, false, true};
+constexpr VerticalKeys::Down kSpaceQ{true, false, true};
 
 int run() {
     VerticalKeys keys;
+    CHECK(keys.read(kSpace) == 1.0f && keys.read(kE) == 1.0f && keys.read(kQ) == -1.0f);
+    CHECK(keys.read(kNone) == 0.0f && keys.read(kSpaceQ) == 0.0f);  // both together stand still
 
-    // Switched on with Ctrl+F6: the Ctrl that is still down does not count, the next press does.
-    keys.start(kCtrl);
-    CHECK(hold(keys, kCtrl, 30) == 0.0f && keys.hotkey_descent() == 0.0f);
-    CHECK(hold(keys, kCtrlSpace, 6) > 0.0f);  // another key counts at once
-    CHECK(hold(keys, kNone, 1) == 0.0f);
-    CHECK(near(hold(keys, kCtrl, 6), -6 * kStep));
+    // Switched on with Q as the hotkey: it does not count until its release, another key does at once.
+    keys.start(kQ);
+    CHECK(keys.read(kQ) == 0.0f && keys.read(kSpaceQ) == 1.0f && keys.read(kQ) == 0.0f);
+    CHECK(keys.read(kNone) == 0.0f && keys.read(kQ) == -1.0f);
 
-    // Any of the keys can be the hotkey.
     keys.start(kSpace);
-    CHECK(hold(keys, kSpace, 10) == 0.0f && hold(keys, kNone, 1) == 0.0f && hold(keys, kSpace, 1) > 0.0f);
-
-    // Switched off with Ctrl+F6: exactly what that press went down comes back.
-    keys.start(kNone);
-    CHECK(near(hold(keys, kCtrl, 12), -12 * kStep));
-    CHECK(hold(keys, kNone, 1) == 0.0f && keys.hotkey_descent() == 0.0f);  // an earlier press stays
-    const float went = hold(keys, kCtrl, 20);
-    CHECK(went < 0.0f && near(keys.hotkey_descent(), -went));
-
-    // Down on purpose for longer, or with Q: it stays where it is.
-    CHECK(hold(keys, kCtrl, 60) < 0.0f && keys.hotkey_descent() == 0.0f);
-    keys.start(kNone);
-    CHECK(hold(keys, kQ, 10) < 0.0f && keys.hotkey_descent() == 0.0f);
-
-    // Up and down together stand still.
-    keys.start(kNone);
-    CHECK(hold(keys, kCtrlSpace, 10) == 0.0f && keys.hotkey_descent() == 0.0f);
+    CHECK(keys.read(kSpace) == 0.0f && keys.read(kNone) == 0.0f && keys.read(kSpace) == 1.0f);
     return 0;
 }
 

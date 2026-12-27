@@ -63,7 +63,9 @@ Si compilas el trainer tú mismo, excluye la carpeta `build` de la misma forma.
 
 - **Forma del cuerpo.** En la pestaña Atributos, activa **Cambiar la forma del cuerpo (experimental)** y mueve los controles de **grasa** y **músculo** para hacer a Lucia o a Jason más gordos, más delgados o más musculosos, cada uno por separado. Se ve al instante y nada se guarda en la partida: al desactivarlo vuelve su propio cuerpo. Portado de Kerosene, que se basa en el Modmee Character Editor y en la investigación de KLVS y Z-ROX.
 
-- **Noclip.** Activa **Noclip** en la pestaña Jugador, o asígnale un atajo, para volar a través de todo, a pie o en un vehículo. WASD te mueve hacia donde mira la cámara, Espacio / Ctrl suben y bajan, Mayús rápido, Alt lento. Mando: stick izquierdo, RT / LT suben y bajan, A rápido. Los controles se muestran en la parte inferior de la pantalla mientras vuelas. Justo debajo están **Velocidad del noclip** y **Transparencia del noclip**. Al desactivarlo caes desde donde estés, y nada te daña hasta aterrizar. Portado de [Kerosene](https://github.com/ACDevkit/Kerosene).
+- **Saltar una misión atascada.** Cuando una misión no avanza, pulsa **Saltar punto de control de la misión** en la sección **Misión** de la pestaña Mundo. La misión salta al siguiente punto de control; púlsalo otra vez para pasar al que viene después. Guarda antes la partida en otro espacio.
+
+- **Noclip.** Activa **Noclip** en la pestaña Jugador, o asígnale un atajo, para volar a través de todo, a pie o en un vehículo. WASD te mueve hacia donde mira la cámara, Espacio / Q suben y bajan, Mayús rápido, Alt lento. Mando: stick izquierdo, RT / LT suben y bajan, A rápido. Los controles se muestran en la parte inferior de la pantalla mientras vuelas. Justo debajo están **Velocidad del noclip** y **Transparencia del noclip**. Al desactivarlo caes desde donde estés, y nada te daña hasta aterrizar. Portado de [Kerosene](https://github.com/ACDevkit/Kerosene).
 
 - **Nieve.** Activa **Nieve (experimental)** en la pestaña Mundo. Caen copos grandes y suaves, y las calles, los tejados, los coches y las plantas se vuelven blancos en pocos segundos, de día y de noche. Los controles **Cantidad de nieve que cae** y **Nieve en el suelo** ajustan la intensidad. Las personas dejan huellas y los vehículos, marcas de neumáticos, y mientras hay nieve no llueve. Al desactivarla, la nieve se derrite. Es solo un efecto visual: las calles no resbalan, y reduce un poco el rendimiento.
 
@@ -146,6 +148,7 @@ Los programas se generan en `build\bin\Release`. GitHub Actions también genera 
 - **[oakboat/gta6master](https://github.com/oakboat/gta6master)**, de oakboat y colaboradores, es el trainer original. Casi todo lo que hay aquí viene de ese proyecto. Dale una estrella y apóyalo.
 - **[Dear ImGui](https://github.com/ocornut/imgui)**, **[MinHook](https://github.com/TsudaKageyu/minhook)** y **[Lua](https://www.lua.org/)** se usan bajo sus propias licencias, que se incluyen en el ZIP de la release.
 - Las direcciones de algunas casas y negocios de la tienda se basan en los datos de lugares de **[gtadb.org](https://map.gtadb.org)** y sus colaboradores ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), movidas a la calle de enfrente) y en **[GTAVIMap](https://jeanropke.github.io/GTAVIMap/)**, de jeanropke.
+- La forma de saltar un punto de control de la misión se basa en **[Menyoo DX12](https://github.com/joeplenty/menyoo-dx12)** de joeplenty (MIT).
 
 ## Consejo: el final feliz
 

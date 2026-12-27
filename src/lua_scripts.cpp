@@ -5,6 +5,7 @@
 #include "snow.hpp"
 #include "noclip.hpp"
 #include "super_jump.hpp"
+#include "mission_skip.hpp"
 #include "body_shape.hpp"
 #include "phone_shop.hpp"
 #include "i18n.hpp"
@@ -1566,6 +1567,7 @@ constexpr TrainerAction kTrainerActions[]{
     SIMPLE("reset_stamina_modifiers", GF::stamina_modifiers_available, GF::reset_stamina_modifiers()),
 
     // Wanted level and progress
+    SIMPLE("skip_mission_checkpoint", mission_skip::available, mission_skip::skip_stage()),
     SIMPLE("clear_wanted_level", GF::wanted_level_available, GF::clear_wanted_level()),
     {"set_wanted_level", "level 0-5", GF::wanted_level_available, [](ActionArgs& a) {
         const int level = a.integer("level", 0, 5); return !a.failed() && GF::set_wanted_level(level); }},

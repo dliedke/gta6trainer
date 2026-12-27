@@ -63,7 +63,9 @@ Bouw je de trainer zelf, sluit dan de map `build` op dezelfde manier uit.
 
 - **Lichaamsvorm.** Zet op het tabblad Attributen **Lichaamsvorm wijzigen (experimenteel)** aan en verschuif de regelaars voor **vet** en **spieren** om Lucia of Jason dikker, dunner of gespierder te maken, elk apart. Het is meteen te zien en er komt niets in je save: uitgeschakeld komt het eigen lichaam terug. Overgenomen uit Kerosene, dat voortbouwt op de Modmee Character Editor en het onderzoek van KLVS en Z-ROX.
 
-- **Noclip.** Zet **Noclip** aan op het tabblad Speler, of geef het een sneltoets, om door alles heen te vliegen, te voet of in een voertuig. WASD beweegt in de kijkrichting van de camera, Spatie / Ctrl omhoog en omlaag, Shift snel, Alt langzaam. Controller: linkerstick, RT / LT omhoog en omlaag, A snel. Tijdens het vliegen staat de besturing onder in beeld. Direct eronder staan **Noclip-snelheid** en **Noclip-transparantie**. Als je het uitzet, val je vanaf waar je bent, en tot je landt doet niets je pijn. Overgenomen uit [Kerosene](https://github.com/ACDevkit/Kerosene).
+- **Een vastgelopen missie overslaan.** Gaat een missie niet meer verder, druk dan op **Missiecheckpoint overslaan** in het gedeelte **Missie** van het tabblad Wereld. De missie springt naar het volgende checkpoint; druk nog een keer voor het checkpoint daarna. Sla het spel eerst op in een ander slot.
+
+- **Noclip.** Zet **Noclip** aan op het tabblad Speler, of geef het een sneltoets, om door alles heen te vliegen, te voet of in een voertuig. WASD beweegt in de kijkrichting van de camera, Spatie / Q omhoog en omlaag, Shift snel, Alt langzaam. Controller: linkerstick, RT / LT omhoog en omlaag, A snel. Tijdens het vliegen staat de besturing onder in beeld. Direct eronder staan **Noclip-snelheid** en **Noclip-transparantie**. Als je het uitzet, val je vanaf waar je bent, en tot je landt doet niets je pijn. Overgenomen uit [Kerosene](https://github.com/ACDevkit/Kerosene).
 
 - **Sneeuw.** Zet **Sneeuw (experimenteel)** aan op het tabblad Wereld. Er vallen grote, zachte vlokken en de straten, daken, auto's en planten worden in een paar seconden wit, overdag en 's nachts. De schuifregelaars **Sneeuwval** en **Sneeuw op de grond** bepalen hoeveel. Mensen laten voetafdrukken achter en voertuigen bandensporen, en zolang er sneeuw ligt, regent het niet. Als je het uitzet, smelt de sneeuw. Het is alleen een visueel effect: de wegen worden niet glad, en het kost wat prestaties.
 
@@ -146,6 +148,7 @@ De programma's komen in `build\bin\Release`. GitHub Actions bouwt ook bij elke p
 - **[oakboat/gta6master](https://github.com/oakboat/gta6master)** van oakboat en bijdragers is de oorspronkelijke trainer. Bijna alles hier komt uit dat project. Geef het een ster en steun het.
 - **[Dear ImGui](https://github.com/ocornut/imgui)**, **[MinHook](https://github.com/TsudaKageyu/minhook)** en **[Lua](https://www.lua.org/)** worden gebruikt onder hun eigen licenties, die in de release-ZIP zitten.
 - De adressen van sommige huizen en bedrijven in de winkel zijn gebaseerd op plaatsgegevens van **[gtadb.org](https://map.gtadb.org)** en bijdragers ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), verplaatst naar de straat ervoor) en op **[GTAVIMap](https://jeanropke.github.io/GTAVIMap/)** van jeanropke.
+- De manier om een missiecheckpoint over te slaan is gebaseerd op **[Menyoo DX12](https://github.com/joeplenty/menyoo-dx12)** van joeplenty (MIT).
 
 ## Tip: het happy end
 

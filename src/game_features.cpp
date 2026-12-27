@@ -13,6 +13,7 @@
 #include "snow.hpp"
 #include "noclip.hpp"
 #include "super_jump.hpp"
+#include "mission_skip.hpp"
 #include "body_shape.hpp"
 
 #include <Windows.h>
@@ -1167,6 +1168,7 @@ void tick() {
     trainer_features::tick();
     tick_shooting_modifiers();
     super_jump::tick();
+    mission_skip::tick();
     body_shape::tick();
     noclip::tick();
     snow::tick();

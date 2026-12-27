@@ -18,6 +18,7 @@
 #include "snow.hpp"
 #include "noclip.hpp"
 #include "super_jump.hpp"
+#include "mission_skip.hpp"
 #include "body_shape.hpp"
 #include "phone_shop.hpp"
 #include "property_catalog.hpp"
@@ -561,7 +562,7 @@ std::optional<Option> option_from_id(std::string_view id) {
 
 // One-shot buttons that can have a hotkey, like the on/off options. Their ids are stored in the
 // same OptionHotkeys value as the option ids, so they must differ from those; never rename one.
-enum class Action { TeleportYasmani, TeleportTyrone, TeleportRandy, TeleportMoses, Count };
+enum class Action { TeleportYasmani, TeleportTyrone, TeleportRandy, TeleportMoses, SkipMission, Count };
 
 struct ActionSpec {
     Action action;
@@ -580,6 +581,7 @@ constexpr ActionSpec action_specs[]{
     CONTACT_TELEPORT(Action::TeleportTyrone, "teleport_tyrone", Text::TeleportTyrone, gf::ContactPlace::Tyrone),
     CONTACT_TELEPORT(Action::TeleportRandy, "teleport_randy", Text::TeleportRandy, gf::ContactPlace::Randy),
     CONTACT_TELEPORT(Action::TeleportMoses, "teleport_moses", Text::TeleportMoses, gf::ContactPlace::Moses),
+    {Action::SkipMission, "skip_mission", Text::SkipMission, mission_skip::available, mission_skip::skip_stage},
 };
 
 #undef CONTACT_TELEPORT
@@ -1787,8 +1789,6 @@ private:
             gta6master_log::write("Option hotkey " + key + ": " + spec.id + " is not available.");
         } else {
             const bool wanted = !spec.enabled();
-            if (!wanted && std::get<Option>(hotkey.target) == Option::Noclip && (hotkey.modifiers & kHotkeyCtrl))
-                noclip::ctrl_was_for_hotkey();
             if (spec.set(wanted)) {
                 ok = true;
                 snprintf(message, sizeof(message), "%s: %s", label.c_str(), text(wanted ? Text::On : Text::Off));
@@ -2341,6 +2341,9 @@ private:
             next_world_refresh_ = now + 500;
         }
         const auto state = world_features::state();
+        section(text(Text::MissionSection));
+        ImGui::TextWrapped("%s", text(Text::SkipMissionHelp));
+        action_button(Action::SkipMission);
         section(text(Text::ClockControlSection));
         if (state && state->hour >= 0 && state->hour < 24 && state->minute >= 0 && state->minute < 60) {
             ImGui::Text(text(Text::GameClock), state->hour, state->minute);

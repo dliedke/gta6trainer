@@ -63,7 +63,9 @@ Wenn du den Trainer selbst baust, schließe den Ordner `build` genauso aus.
 
 - **Körperform.** Schalte im Tab Attribute **Körperform ändern (experimentell)** ein und bewege die Regler für **Fett** und **Muskeln**, um Lucia oder Jason dicker, dünner oder muskulöser zu machen, jede Figur für sich. Es zeigt sich sofort, und nichts landet im Spielstand: Ausgeschaltet kommt der eigene Körper zurück. Portiert aus Kerosene, das auf dem Modmee Character Editor und der Forschung von KLVS und Z-ROX aufbaut.
 
-- **Noclip.** Schalte im Tab Spieler **Noclip** ein oder lege eine Taste dafür fest, um durch alles hindurchzufliegen, zu Fuß oder im Fahrzeug. WASD bewegt in Blickrichtung der Kamera, Leertaste / Strg hoch und runter, Umschalt schnell, Alt langsam. Controller: linker Stick, RT / LT hoch und runter, A schnell. Beim Fliegen steht die Steuerung unten im Bild. Direkt darunter stehen **Noclip-Tempo** und **Noclip-Transparenz**. Beim Ausschalten fällst du dort herunter, wo du bist, und bis zur Landung verletzt dich nichts. Portiert aus [Kerosene](https://github.com/ACDevkit/Kerosene).
+- **Hängengebliebene Mission überspringen.** Wenn eine Mission nicht weitergeht, drücke im Tab Welt im Abschnitt **Mission** auf **Missions-Checkpoint überspringen**. Die Mission springt zum nächsten Checkpoint; drücke erneut, um zum übernächsten zu gelangen. Speichere vorher in einem anderen Slot.
+
+- **Noclip.** Schalte im Tab Spieler **Noclip** ein oder lege eine Taste dafür fest, um durch alles hindurchzufliegen, zu Fuß oder im Fahrzeug. WASD bewegt in Blickrichtung der Kamera, Leertaste / Q hoch und runter, Umschalt schnell, Alt langsam. Controller: linker Stick, RT / LT hoch und runter, A schnell. Beim Fliegen steht die Steuerung unten im Bild. Direkt darunter stehen **Noclip-Tempo** und **Noclip-Transparenz**. Beim Ausschalten fällst du dort herunter, wo du bist, und bis zur Landung verletzt dich nichts. Portiert aus [Kerosene](https://github.com/ACDevkit/Kerosene).
 
 - **Schnee.** Schalte im Tab Welt **Schnee (experimentell)** ein. Große, weiche Flocken fallen, und Straßen, Dächer, Autos und Pflanzen werden in wenigen Sekunden weiß, bei Tag und bei Nacht. Die Regler **Schneefall** und **Schnee am Boden** bestimmen, wie viel. Menschen hinterlassen Fußspuren und Fahrzeuge Reifenspuren, und solange Schnee liegt, regnet es nicht. Beim Ausschalten schmilzt der Schnee. Das ist nur ein optischer Effekt: Die Straßen werden nicht rutschig, und er kostet etwas Leistung.
 
@@ -146,6 +148,7 @@ Die Programme landen in `build\bin\Release`. GitHub Actions baut außerdem bei j
 - **[oakboat/gta6master](https://github.com/oakboat/gta6master)** von oakboat und Mitwirkenden ist der ursprüngliche Trainer. Fast alles hier stammt aus diesem Projekt. Bitte gib ihm einen Stern und unterstütze es.
 - **[Dear ImGui](https://github.com/ocornut/imgui)**, **[MinHook](https://github.com/TsudaKageyu/minhook)** und **[Lua](https://www.lua.org/)** werden unter ihren eigenen Lizenzen verwendet, die dem Release-ZIP beiliegen.
 - Die Adressen einiger Häuser und Geschäfte im Shop beruhen auf Ortsdaten von **[gtadb.org](https://map.gtadb.org)** und Mitwirkenden ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), auf die Straße davor verschoben) und auf **[GTAVIMap](https://jeanropke.github.io/GTAVIMap/)** von jeanropke.
+- Das Überspringen von Missions-Checkpoints beruht auf **[Menyoo DX12](https://github.com/joeplenty/menyoo-dx12)** von joeplenty (MIT).
 
 ## Tipp: das Happy End
 

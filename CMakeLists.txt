@@ -94,7 +94,7 @@ add_executable(gta6master_cli src/loader.cpp src/app_icon.rc)
 set_target_properties(gta6master_cli PROPERTIES OUTPUT_NAME gta6trainer-cli)
 add_library(gta6master_module SHARED src/app.cpp src/native_invoker.cpp src/game_features.cpp src/logger.cpp src/lua_scripts.cpp
     src/process_memory.cpp src/saved_locations.cpp src/world_features.cpp src/trainer_features.cpp src/player_progress.cpp
-    src/vehicle_spawn.cpp src/vehicle_paint.cpp src/super_jump.cpp src/body_controls.cpp src/body_shape.cpp src/noclip.cpp src/script_hook.cpp src/code_patch.cpp src/focus_lock.cpp src/game_speed_hook.cpp src/fault_guard.cpp src/host_input.cpp src/pad_filter.cpp
+    src/vehicle_spawn.cpp src/vehicle_paint.cpp src/super_jump.cpp src/mission_skip.cpp src/body_controls.cpp src/body_shape.cpp src/noclip.cpp src/script_hook.cpp src/code_patch.cpp src/focus_lock.cpp src/game_speed_hook.cpp src/fault_guard.cpp src/host_input.cpp src/pad_filter.cpp
     src/snow.cpp src/snow_contacts.cpp src/snow_rain.cpp src/snow_render.cpp src/snow_tracks.cpp src/menu_search.cpp src/pad_navigation.cpp
     src/property_catalog.cpp src/property_book.cpp src/property_shop.cpp src/phone_shop.cpp
     "${imgui_SOURCE_DIR}/imgui.cpp"
@@ -163,6 +163,9 @@ if(BUILD_TESTING)
     add_executable(gta6master_money_limits_test tests/money_limits.cpp)
     target_include_directories(gta6master_money_limits_test PRIVATE src)
     add_test(NAME money_limits_raise_and_restore COMMAND gta6master_money_limits_test)
+    add_executable(gta6master_mission_skip_test tests/mission_skip.cpp)
+    target_include_directories(gta6master_mission_skip_test PRIVATE src)
+    add_test(NAME mission_skip_event_and_listener COMMAND gta6master_mission_skip_test)
     add_executable(gta6master_body_controls_test tests/body_controls.cpp src/body_controls.cpp)
     target_include_directories(gta6master_body_controls_test PRIVATE src)
     add_test(NAME body_controls_hold_and_restore COMMAND gta6master_body_controls_test)

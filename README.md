@@ -63,7 +63,9 @@ If you build the trainer yourself, exclude the `build` folder in the same way.
 
 - **Body shape.** On the Attributes tab, turn on **Change body shape (experimental)** and move the **fat** and **muscle** sliders to make Lucia or Jason fatter, thinner or more muscular, each on their own. It shows at once, and nothing goes into your save: switched off, their own body comes back. Ported from Kerosene, which builds on the Modmee Character Editor and the research of KLVS and Z-ROX.
 
-- **Noclip.** Turn on **Noclip** on the Player tab, or give it a hotkey, to fly through anything, on foot or in a vehicle. WASD moves where the camera looks, Space / Ctrl go up and down, Shift is fast and Alt is slow. On a controller: left stick, RT / LT up and down, A fast. The controls show at the bottom of the screen while you fly. **Noclip speed** and **Noclip transparency** are right below it. When you switch it off you drop from where you are, and nothing hurts you until you land. Ported from [Kerosene](https://github.com/ACDevkit/Kerosene).
+- **Skip a stuck mission.** When a mission stops going on, press **Skip mission checkpoint** in the **Mission** section of the World tab. The mission jumps to its next checkpoint; press it again to go on to the one after. Save the game in another slot first.
+
+- **Noclip.** Turn on **Noclip** on the Player tab, or give it a hotkey, to fly through anything, on foot or in a vehicle. WASD moves where the camera looks, Space / Q go up and down, Shift is fast and Alt is slow. On a controller: left stick, RT / LT up and down, A fast. The controls show at the bottom of the screen while you fly. **Noclip speed** and **Noclip transparency** are right below it. When you switch it off you drop from where you are, and nothing hurts you until you land. Ported from [Kerosene](https://github.com/ACDevkit/Kerosene).
 
 - **Snow.** Turn on **Snow (experimental)** on the World tab. Large soft flakes fall, and streets, roofs, cars and plants turn white in a few seconds, by day and by night. The **Snowfall** and **Snow on the ground** sliders set how much. People leave footprints and vehicles leave tyre tracks, and it does not rain while there is snow. Switched off, it melts away. It is only a visual effect: the roads do not get slippery, and it costs some performance.
 
@@ -146,6 +148,7 @@ The programs are written to `build\bin\Release`. GitHub Actions also builds a Re
 - **[oakboat/gta6master](https://github.com/oakboat/gta6master)** by oakboat and contributors is the original trainer. Almost everything here comes from that project. Please star and support it.
 - **[Dear ImGui](https://github.com/ocornut/imgui)**, **[MinHook](https://github.com/TsudaKageyu/minhook)** and **[Lua](https://www.lua.org/)** are used under their own licenses, which are included in the release ZIP.
 - The addresses of some homes and businesses in the Shop are based on place data by **[gtadb.org](https://map.gtadb.org)** and contributors ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), moved to the street in front) and on **[GTAVIMap](https://jeanropke.github.io/GTAVIMap/)** by jeanropke.
+- The way to skip a mission checkpoint is based on **[Menyoo DX12](https://github.com/joeplenty/menyoo-dx12)** by joeplenty (MIT).
 
 ## Tip: the happy ending
 

@@ -63,7 +63,9 @@ Si vous compilez le trainer vous-même, excluez le dossier `build` de la même f
 
 - **Morphologie.** Dans l’onglet Attributs, activez **Modifier la morphologie (expérimental)** et déplacez les curseurs de **graisse** et de **muscles** pour rendre Lucia ou Jason plus gros, plus minces ou plus musclés, chacun séparément. L’effet est immédiat et rien n’est écrit dans la sauvegarde : une fois désactivé, leur propre corps revient. Porté depuis Kerosene, qui s’appuie sur le Modmee Character Editor et les recherches de KLVS et Z-ROX.
 
-- **Noclip.** Activez **Noclip** dans l’onglet Joueur, ou donnez-lui un raccourci, pour voler à travers tout, à pied ou en véhicule. ZQSD/WASD déplace dans la direction de la caméra, Espace / Ctrl pour monter et descendre, Maj rapide, Alt lent. Manette : stick gauche, RT / LT pour monter et descendre, A rapide. Les commandes s’affichent en bas de l’écran pendant le vol. **Vitesse du noclip** et **Transparence du noclip** se trouvent juste en dessous. Quand vous le désactivez, vous tombez de là où vous êtes, et rien ne vous blesse avant l’atterrissage. Porté depuis [Kerosene](https://github.com/ACDevkit/Kerosene).
+- **Passer une mission bloquée.** Quand une mission n’avance plus, appuyez sur **Passer le point de contrôle de la mission** dans la section **Mission** de l’onglet Monde. La mission passe au point de contrôle suivant ; appuyez encore pour passer à celui d’après. Sauvegardez d’abord dans un autre emplacement.
+
+- **Noclip.** Activez **Noclip** dans l’onglet Joueur, ou donnez-lui un raccourci, pour voler à travers tout, à pied ou en véhicule. WASD déplace dans la direction de la caméra, Espace / Q pour monter et descendre, Maj rapide, Alt lent. Manette : stick gauche, RT / LT pour monter et descendre, A rapide. Les commandes s’affichent en bas de l’écran pendant le vol. **Vitesse du noclip** et **Transparence du noclip** se trouvent juste en dessous. Quand vous le désactivez, vous tombez de là où vous êtes, et rien ne vous blesse avant l’atterrissage. Porté depuis [Kerosene](https://github.com/ACDevkit/Kerosene).
 
 - **Neige.** Activez **Neige (expérimental)** dans l’onglet Monde. De gros flocons légers tombent, et les rues, les toits, les voitures et les plantes blanchissent en quelques secondes, de jour comme de nuit. Les curseurs **Chute de neige** et **Neige au sol** règlent l’intensité. Les passants laissent des empreintes et les véhicules des traces de pneus, et il ne pleut pas tant qu’il y a de la neige. Une fois désactivée, la neige fond. Ce n’est qu’un effet visuel : les routes ne deviennent pas glissantes, et il coûte un peu de performances.
 
@@ -146,6 +148,7 @@ Les programmes sont générés dans `build\bin\Release`. GitHub Actions construi
 - **[oakboat/gta6master](https://github.com/oakboat/gta6master)** d’oakboat et ses contributeurs est le trainer d’origine. Presque tout ici vient de ce projet. Pensez à lui donner une étoile et à le soutenir.
 - **[Dear ImGui](https://github.com/ocornut/imgui)**, **[MinHook](https://github.com/TsudaKageyu/minhook)** et **[Lua](https://www.lua.org/)** sont utilisés sous leurs propres licences, incluses dans le ZIP de la release.
 - Les adresses de certains logements et commerces de la boutique s’appuient sur les données de lieux de **[gtadb.org](https://map.gtadb.org)** et de ses contributeurs ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), déplacées dans la rue devant) et sur **[GTAVIMap](https://jeanropke.github.io/GTAVIMap/)** de jeanropke.
+- La façon de passer un point de contrôle de mission s’appuie sur **[Menyoo DX12](https://github.com/joeplenty/menyoo-dx12)** de joeplenty (MIT).
 
 ## Astuce : la fin heureuse
 
