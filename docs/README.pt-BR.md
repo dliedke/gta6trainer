@@ -103,7 +103,7 @@ Se você mesmo compila o trainer, exclua a pasta `build` do mesmo jeito.
 | Aba | Destaques |
 | --- | --- |
 | Loja | Experimental. Compre imóveis e veículos aqui ou pelo app opcional do celular. Recolha os rendimentos manualmente ou a cada 5 minutos de jogo. As compras valem para todos os seus saves. |
-| Jogador | Modo deus, vida e colete, fôlego infinito, nível de procurado e nunca procurado, corrida rápida, invisibilidade, sem ragdoll, morte com um tiro, arma de teleporte, super pulo, noclip, depósitos no banco BuckMe, sem limite para o bolso e o BuckMe |
+| Jogador | Modo deus, vida e colete, fôlego infinito, nível de procurado e nunca procurado, corrida rápida, invisibilidade, sem ragdoll, morte com um tiro, arma de teleporte, super pulo, noclip, depósitos no banco BuckMe (também do dinheiro vivo do bolso, de qualquer lugar), sem limite para o bolso e o BuckMe |
 | Atributos | Níveis do personagem, forma do corpo (gordura e músculos), perfil criminal e pontuação, relacionamento (ambos podem ser travados) e dinheiro |
 | Veículo | Gerar entre 329 modelos por categoria, com favoritos e recentes, pintura (cor primária e secundária), reparo, reparo e limpeza automáticos, boost, nitro, pneus à prova de balas, combustível infinito, portas, luzes, velocímetro na tela |
 | Armas | Pegar e equipar armas, coleções de armas, recarga de munição, munição infinita e munição explosiva |

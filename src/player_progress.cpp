@@ -55,7 +55,7 @@ struct Payment {
     std::function<void(bool)> done{};
 } payment;
 std::atomic<ULONGLONG> cash_watched{};  // when the menu last asked for the balance, like `watched`
-std::atomic<std::int64_t> cash_cached{-1};
+std::atomic<std::int64_t> cash_cached{-1}, pocket_cached{-1};
 ULONGLONG cash_refresh_due{};
 int pending_relation{-1};
 bool relation_quiet{};
@@ -219,6 +219,7 @@ bool submit_cash_batch() {
 // Nothing is called unless the first bytes of every function match this build; a fault switches BuckMe off for the session.
 constexpr std::uint32_t money_item = 0x7C407083;   // joaat("currency_cash")
 constexpr std::uint32_t bank_bucket = 0x545AA73A;  // PATHSET_PLAYER_CURRENCY_BANK
+constexpr std::uint32_t cash_bucket = 0x96F2DE61;  // the pocket
 constexpr std::uint32_t deposit_reason = 0xBC9403C8;
 constexpr std::int64_t bank_cap = 999999999;
 constexpr std::uintptr_t local_player_info = 0x0AB56E38;  // +0x9C: the local player's ped handle
@@ -265,6 +266,9 @@ ULONGLONG bank_refresh_due{};
 struct BankDeposit {
     std::int64_t before{}, requested{};
     ULONGLONG submitted{};
+    // Cash moved out of the pocket: how much of it, and what was in there. 0 for money the trainer adds.
+    std::int64_t moved{}, pocket{};
+    void* inventory{};
 } bank;
 enum class Deposit { Taken, NotReady, Refused, Full, Fault };
 
@@ -319,8 +323,11 @@ bool story_purse(Purse& purse) noexcept {
     return inventory && read(inventory + 0x0C, purse.id) && read(inventory + 0x10, purse.storage) &&
         read(inventory + inventory_query, purse.query) && read(purse.query, probe);
 }
-// Pays `amount` into the bank. `fits` is how much of it the account has room for; that is what is paid in.
-Deposit pay_into_bank(const Purse& purse, std::int64_t amount, std::int64_t& fits) noexcept {
+std::int64_t book_removals(std::uint64_t query, std::uint64_t tx, std::int64_t amount, std::uint32_t bucket,
+    std::uint32_t reason);
+// Pays `amount` into the bank. `fits` is how much of it the account has room for; that is what is paid in. With
+// `from_pocket` the same transaction takes that much cash out of the pocket: both happen or neither.
+Deposit pay_into_bank(const Purse& purse, std::int64_t amount, std::int64_t& fits, bool from_pocket) noexcept {
     const auto base = game_image_base();
     using NewTransaction = std::uint64_t (*)(std::uint64_t, std::uint32_t, std::uint8_t, std::uint32_t);
     using FindSlots = std::uint8_t (*)(std::uint64_t, std::uint32_t, std::int64_t, SlotList*, void*, void*);
@@ -364,7 +371,9 @@ Deposit pay_into_bank(const Purse& purse, std::int64_t amount, std::int64_t& fit
             reinterpret_cast<FreeChange>(base + free_change)(change);
             fits += part;
         }
-        if (*reinterpret_cast<const std::uint32_t*>(tx + transaction_changes))
+        const bool covered = !from_pocket || !fits ||
+            book_removals(purse.query, tx, fits, cash_bucket, deposit_reason) == fits;
+        if (covered && *reinterpret_cast<const std::uint32_t*>(tx + transaction_changes))
             reinterpret_cast<Commit>(base + commit_transaction)(purse.query, &transaction, &tx);
         else
             (*reinterpret_cast<DeleteTransaction**>(tx))[3](tx, 1);
@@ -373,17 +382,34 @@ Deposit pay_into_bank(const Purse& purse, std::int64_t amount, std::int64_t& fit
         else if (found && slots.count && !fits) result = Deposit::Full;
     });
     if (!completed) {
-        bank_fault("the BuckMe deposit");
+        bank_fault(from_pocket ? "the deposit of cash" : "the BuckMe deposit");
         return Deposit::Fault;
     }
     return result;
 }
-void finish_bank(Text result, std::int64_t balance) {
+void finish_bank(Text result, std::int64_t balance, std::int64_t pocket = -1) {
+    const bool moved = bank.moved > 0;
     gta6master_log::write("BuckMe " + std::to_string(bank.before) + " -> " + std::to_string(balance) +
-        " (requested " + std::to_string(bank.requested) + ")");
-    bank_active.store(false);
+        " (requested " + std::to_string(bank.requested) + ")" + (moved ? ", pocket " + std::to_string(bank.pocket) +
+        " -> " + std::to_string(pocket) + " (moved " + std::to_string(bank.moved) + ")" : std::string()));
     bank = {};
+    bank_active.store(false);
+    if (moved) cash_claimed.store(false);
     game_features::report_status(result);
+}
+void log_deposit(std::int64_t before, std::int64_t pay, std::int64_t fits, Deposit result, const char* what) {
+    constexpr const char* names[]{"taken", "inventory not ready", "refused", "account full", "fault"};
+    gta6master_log::write("BuckMe " + std::to_string(before) + ": " + what + std::to_string(pay) +
+        ", the account takes " + std::to_string(fits) + ": " + names[static_cast<int>(result)]);
+}
+Text deposit_problem(Deposit result) {
+    switch (result) {
+    case Deposit::NotReady: return Text::LocalPlayerNotReady;
+    case Deposit::Full: return Text::BankAccountFull;
+    case Deposit::Fault: return Text::BankFaulted;
+    case Deposit::Taken: case Deposit::Refused: break;
+    }
+    return Text::BankRefused;
 }
 // Runs on the script thread. `amount` is what to add to `before`, the balance just read.
 Text deposit(std::int64_t before, std::int64_t amount) {
@@ -392,17 +418,9 @@ Text deposit(std::int64_t before, std::int64_t amount) {
     if (!story_purse(purse)) return bank_faulted.load() ? Text::BankFaulted : Text::LocalPlayerNotReady;
     const auto pay = std::min(amount, bank_cap - before);
     std::int64_t fits{};
-    const auto result = pay_into_bank(purse, pay, fits);
-    constexpr const char* names[]{"taken", "inventory not ready", "refused", "account full", "fault"};
-    gta6master_log::write("BuckMe " + std::to_string(before) + ": paying in " + std::to_string(pay) +
-        ", the account takes " + std::to_string(fits) + ": " + names[static_cast<int>(result)]);
-    switch (result) {
-    case Deposit::Taken: break;
-    case Deposit::NotReady: return Text::LocalPlayerNotReady;
-    case Deposit::Refused: return Text::BankRefused;
-    case Deposit::Full: return Text::BankAccountFull;
-    case Deposit::Fault: return Text::BankFaulted;
-    }
+    const auto result = pay_into_bank(purse, pay, fits, false);
+    log_deposit(before, pay, fits, result, "paying in ");
+    if (result != Deposit::Taken) return deposit_problem(result);
     bank = {before, before + pay, GetTickCount64()};
     bank_active.store(true);
     return Text::BankTransactionPending;
@@ -425,7 +443,7 @@ bool queue_bank(std::int64_t amount, bool absolute) {
 // What the game's own item removal (worker RVA 0x2EC1E50) does for an amount of cash: find the stacks, book one change per
 // stack and commit. As in the game's own payments (RVA 0x3D5E030), the pocket pays when it covers the price, otherwise the
 // bank pays all of it: the pocket holds little (20,000 in the save this was checked with).
-constexpr std::uint32_t cash_bucket = 0x96F2DE61, purchase_reason = 0x05A6C39D;
+constexpr std::uint32_t purchase_reason = 0x05A6C39D;
 constexpr std::uintptr_t cash_balance_getter = 0x00B1EF00;  // int64 (query*, item, bucket)
 constexpr std::uintptr_t find_owned_slots = 0x02EC22C0;     // uint8 (query*, item, amount, SlotList*, definition*, null)
 constexpr std::uintptr_t add_removal = 0x05B66D00;          // uint8 (tx*, Removal*, uint8): a jump to 0x1D82990
@@ -455,7 +473,39 @@ constexpr CodeBytes spend_code[]{
 };
 std::atomic<bool> spend_faulted{};
 
-// Under fault_guard and the script lock.
+// Under fault_guard and the script lock, like take_cash. Books the removal of `amount` from the stacks of money in
+// `bucket` into the transaction and returns how much of it they cover.
+std::int64_t book_removals(std::uint64_t query, std::uint64_t tx, std::int64_t amount, std::uint32_t bucket,
+    std::uint32_t reason) {
+    const auto base = game_image_base();
+    void* definition = reinterpret_cast<void* (*)(std::uint32_t)>(base + currency_definition)(bucket);
+    if (!definition) return 0;
+    SlotList slots;
+    slots.capacity = 4;
+    slots.count = 0;
+    slots.data = slots.own;
+    const bool found = reinterpret_cast<std::uint8_t (*)(std::uint64_t, std::uint32_t, std::int64_t, SlotList*, void*,
+        void*)>(base + find_owned_slots)(query, money_item, amount, &slots, definition, nullptr) != 0;
+    std::int64_t covered{};
+    for (std::uint32_t i = 0; found && slots.data && i < slots.count && i < 64; ++i) {
+        const std::uint8_t* slot = slots.data + i * slot_size;
+        const auto word = [slot](std::size_t at) { return *reinterpret_cast<const std::uint64_t*>(slot + at); };
+        const auto part = static_cast<std::int64_t>(word(0x20));
+        if (!*reinterpret_cast<const std::uint32_t*>(slot + 0x30) || !word(0) || !word(8) || !word(0x10) ||
+            !word(0x18) || part <= 0) continue;
+        Removal removal;
+        removal.vtable = base + removal_vtable;
+        removal.reason = reason;
+        std::memcpy(removal.slot, slot + 0x10, sizeof(removal.slot));
+        removal.amount = part;
+        removal.item = money_item;
+        if (reinterpret_cast<std::uint8_t (*)(std::uint64_t, Removal*, std::uint8_t)>(base + add_removal)(tx, &removal, 0))
+            covered += part;
+    }
+    if (slots.data && slots.data != slots.own)
+        reinterpret_cast<void (*)(void*)>(base + game_free)(slots.data);
+    return covered;
+}
 Spend take_cash(void* owner, std::int64_t amount, std::uint32_t& transaction, std::int64_t& before,
     std::uint32_t& bucket) {
     const auto base = game_image_base();
@@ -472,45 +522,51 @@ Spend take_cash(void* owner, std::int64_t amount, std::uint32_t& transaction, st
         }
     }
     if (before < amount) return Spend::TooExpensive;
-    void* definition = reinterpret_cast<void* (*)(std::uint32_t)>(base + currency_definition)(bucket);
-    if (!definition) return Spend::Refused;
-    SlotList slots;
-    slots.capacity = 4;
-    slots.count = 0;
-    slots.data = slots.own;
-    const bool found = reinterpret_cast<std::uint8_t (*)(std::uint64_t, std::uint32_t, std::int64_t, SlotList*, void*,
-        void*)>(base + find_owned_slots)(query, money_item, amount, &slots, definition, nullptr) != 0;
     const auto none = *reinterpret_cast<const std::uint32_t*>(base + no_transaction);
     transaction = none;
-    std::uint64_t tx = found ? reinterpret_cast<std::uint64_t (*)(std::uint64_t, std::uint32_t, std::uint8_t,
-        std::uint32_t)>(base + new_transaction)(query, purchase_reason, 0, 0) : 0;
-    if (tx) {
-        std::int64_t covered{};
-        for (std::uint32_t i = 0; slots.data && i < slots.count && i < 64; ++i) {
-            const std::uint8_t* slot = slots.data + i * slot_size;
-            const auto word = [slot](std::size_t at) { return *reinterpret_cast<const std::uint64_t*>(slot + at); };
-            const auto part = static_cast<std::int64_t>(word(0x20));
-            if (!*reinterpret_cast<const std::uint32_t*>(slot + 0x30) || !word(0) || !word(8) || !word(0x10) ||
-                !word(0x18) || part <= 0) continue;
-            Removal removal;
-            removal.vtable = base + removal_vtable;
-            removal.reason = purchase_reason;
-            std::memcpy(removal.slot, slot + 0x10, sizeof(removal.slot));
-            removal.amount = part;
-            removal.item = money_item;
-            if (reinterpret_cast<std::uint8_t (*)(std::uint64_t, Removal*, std::uint8_t)>(base + add_removal)(tx, &removal, 0))
-                covered += part;
-        }
-        // All of the price or nothing.
-        if (covered == amount && *reinterpret_cast<const std::int32_t*>(tx + transaction_changes) > 0)
-            reinterpret_cast<void (*)(std::uint64_t, std::uint32_t*, std::uint64_t*)>(base + commit_transaction)(
-                query, &transaction, &tx);
-        else
-            (*reinterpret_cast<void (***)(std::uint64_t, std::uint32_t)>(tx))[3](tx, 1);
-    }
-    if (slots.data && slots.data != slots.own)
-        reinterpret_cast<void (*)(void*)>(base + game_free)(slots.data);
+    std::uint64_t tx = reinterpret_cast<std::uint64_t (*)(std::uint64_t, std::uint32_t, std::uint8_t, std::uint32_t)>(
+        base + new_transaction)(query, purchase_reason, 0, 0);
+    if (!tx) return Spend::Refused;
+    // All of the price or nothing.
+    if (book_removals(query, tx, amount, bucket, purchase_reason) == amount &&
+        *reinterpret_cast<const std::int32_t*>(tx + transaction_changes) > 0)
+        reinterpret_cast<void (*)(std::uint64_t, std::uint32_t*, std::uint64_t*)>(base + commit_transaction)(
+            query, &transaction, &tx);
+    else
+        (*reinterpret_cast<void (***)(std::uint64_t, std::uint32_t)>(tx))[3](tx, 1);
     return transaction != none ? Spend::Paid : Spend::Refused;
+}
+
+// ---- Cash into BuckMe ---------------------------------------------------------------------------------------------------
+// What a cash machine does, from anywhere: the pocket pays into the account, in one transaction. Script thread; amount 0
+// or more than there is means all of it. What the account has no room for stays in the pocket.
+Text move_cash(std::int64_t amount) {
+    std::int64_t before{}, pocket{};
+    if (!read_bank_balance(before)) return bank_faulted.load() ? Text::BankFaulted : Text::LocalPlayerNotReady;
+    bank_cached.store(before);
+    Purse purse;
+    if (!story_purse(purse)) return bank_faulted.load() ? Text::BankFaulted : Text::LocalPlayerNotReady;
+    auto* const owner = reinterpret_cast<void*>(purse.query);
+    if (owner != inventory() || !cash_balance(owner, pocket)) return Text::LocalPlayerNotReady;
+    if (pocket == 0) return Text::DepositNoCash;
+    if (before >= bank_cap) return Text::BankAtLimit;
+    const auto wanted = amount ? std::min(amount, pocket) : pocket;
+    const auto pay = std::min(wanted, bank_cap - before);
+    if (cash_claimed.exchange(true)) return Text::PlayerActionAlreadyQueued;  // A reward or a payment came first.
+    std::int64_t fits{};
+    Deposit result{};
+    {
+        const script_lock::Hold lock(game_image_base());
+        result = pay_into_bank(purse, pay, fits, true);
+    }
+    log_deposit(before, pay, fits, result, ("of " + std::to_string(pocket) + " in the pocket, moving ").c_str());
+    if (result != Deposit::Taken) {
+        cash_claimed.store(false);
+        return deposit_problem(result);
+    }
+    bank = {before, before + wanted, GetTickCount64(), fits, pocket, owner};
+    bank_active.store(true);
+    return Text::BankTransactionPending;
 }
 
 // ---- No money limit -----------------------------------------------------------------------------------------------------
@@ -816,6 +872,7 @@ bool add_cash(std::int64_t amount, std::function<void(std::int64_t)> done) {
     });
 }
 std::int64_t cash_now() noexcept { cash_watched.store(GetTickCount64()); return cash_cached.load(); }
+std::int64_t pocket_now() noexcept { cash_watched.store(GetTickCount64()); return pocket_cached.load(); }
 bool spend_available() noexcept {
     if (spend_faulted.load() || !code_matches(spend_code, spend_code_state, "Paying with cash")) return false;
     static std::atomic<int> vtable_state{};
@@ -863,6 +920,13 @@ std::int64_t bank_balance() noexcept { return bank_available() ? bank_cached.loa
 std::int64_t bank_limit() noexcept { return bank_cap; }
 bool add_bank(std::int64_t amount) { return queue_bank(amount, false); }
 bool set_bank(std::int64_t target) { return queue_bank(target, true); }
+bool deposit_cash_available() noexcept { return bank_available() && spend_available() && !cash_busy(); }
+bool deposit_cash(std::int64_t amount) {
+    if (!deposit_cash_available() || amount < 0) return false;
+    return game_features::queue_action(Text::ActionQueued, [amount] {
+        return cash_busy() ? Text::PlayerActionAlreadyQueued : move_cash(amount);
+    });
+}
 void tick() {
     const auto now = GetTickCount64();
     if (pending_relation >= 0 && now >= relation_due) {
@@ -913,11 +977,16 @@ void tick() {
         bank_cached.store(read_bank_balance(balance) ? balance : -1);
     }
     if (bank_active.load()) {
-        std::int64_t balance{};
-        if (!read_bank_balance(balance)) finish_bank(Text::BankTransactionUnconfirmed, -1);
-        else if (balance > bank.before)
-            finish_bank(balance >= bank.requested ? Text::BankTransactionComplete : Text::BankTransactionPartial, balance);
-        else if (now - bank.submitted > 10000) finish_bank(Text::BankTransactionUnconfirmed, balance);
+        std::int64_t balance{}, pocket{-1};
+        const bool moved = bank.moved > 0;
+        // Moved cash has to be gone from the pocket too. After a character switch or a reload nobody can tell any more.
+        const bool known = !moved || (inventory() == bank.inventory && cash_balance(bank.inventory, pocket));
+        if (!known || !read_bank_balance(balance)) finish_bank(Text::BankTransactionUnconfirmed, -1, pocket);
+        else if (balance > bank.before && (!moved || pocket < bank.pocket))
+            finish_bank(balance >= bank.requested ? (moved ? Text::DepositCashComplete : Text::BankTransactionComplete) :
+                (moved ? Text::DepositCashPartial : Text::BankTransactionPartial), balance, pocket);
+        else if (GetTickCount64() - bank.submitted > 10000)
+            finish_bank(Text::BankTransactionUnconfirmed, balance, pocket);
     }
     if (now >= cash_refresh_due && now - cash_watched.load() < 2000 && cash_transactions_available()) {
         cash_refresh_due = now + 500;
@@ -926,6 +995,7 @@ void tick() {
         std::int64_t in_bank{};
         const bool known = owner && cash_balance(owner, balance) && cash_balance(owner, in_bank, bank_bucket);
         cash_cached.store(known ? std::max(balance, in_bank) : -1);  // What one payment can take, see take_cash.
+        pocket_cached.store(known ? balance : -1);
     }
     if (payment_active.load() && now >= payment.due) {
         payment.due = now + 250;

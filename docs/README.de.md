@@ -103,7 +103,7 @@ Wenn du den Trainer selbst baust, schließe den Ordner `build` genauso aus.
 | Tab | Highlights |
 | --- | --- |
 | Shop | Experimentell. Kaufe Immobilien und Fahrzeuge hier oder über die optionale Handy-App. Hole Einnahmen manuell oder alle 5 Spielminuten ab. Käufe gelten für alle Spielstände. |
-| Spieler | Gottmodus, Gesundheit und Panzerung, unbegrenzte Ausdauer, Fahndungslevel und nie gesucht, schnelles Laufen, Unsichtbarkeit, kein Ragdoll, One-Shot-Kill, Teleport-Waffe, Supersprung, Noclip, BuckMe-Bankeinzahlungen, kein Limit für Bargeld und BuckMe |
+| Spieler | Gottmodus, Gesundheit und Panzerung, unbegrenzte Ausdauer, Fahndungslevel und nie gesucht, schnelles Laufen, Unsichtbarkeit, kein Ragdoll, One-Shot-Kill, Teleport-Waffe, Supersprung, Noclip, BuckMe-Bankeinzahlungen (auch dein Bargeld, von überall), kein Limit für Bargeld und BuckMe |
 | Attribute | Charakterränge, Körperform (Fett und Muskeln), kriminelles Profil und Wert, Beziehung (beides sperrbar) und Geld |
 | Fahrzeug | Spawnen aus 329 Modellen nach Kategorie, mit Favoriten und zuletzt erzeugten, Lackierung (Primär- und Sekundärfarbe), Reparatur, automatische Reparatur und Reinigung, Boost, Nitro, kugelsichere Reifen, unbegrenzter Treibstoff, Türen, Lichter, Tacho-Overlay |
 | Waffen | Waffen erhalten und ausrüsten, Waffensammlungen, Munition auffüllen, unbegrenzte Munition und explosive Munition |

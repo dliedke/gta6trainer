@@ -103,7 +103,7 @@ Si vous compilez le trainer vous-même, excluez le dossier `build` de la même f
 | Onglet | Points forts |
 | --- | --- |
 | Boutique | Fonction expérimentale. Achetez des biens immobiliers et des véhicules ici ou via l’appli mobile facultative. Récupérez vos revenus manuellement ou toutes les 5 minutes de jeu. Les achats sont communs à toutes vos sauvegardes. |
-| Joueur | Mode dieu, santé et armure, endurance illimitée, niveau de recherche et jamais recherché, course rapide, invisibilité, pas de ragdoll, mort en un tir, pistolet de téléportation, super saut, noclip, dépôts bancaires BuckMe, aucune limite pour le liquide et BuckMe |
+| Joueur | Mode dieu, santé et armure, endurance illimitée, niveau de recherche et jamais recherché, course rapide, invisibilité, pas de ragdoll, mort en un tir, pistolet de téléportation, super saut, noclip, dépôts bancaires BuckMe (votre liquide aussi, de n’importe où), aucune limite pour le liquide et BuckMe |
 | Attributs | Rangs du personnage, morphologie (graisse et muscles), profil criminel et score, relation (les deux peuvent être verrouillés) et argent |
 | Véhicule | Apparition parmi 329 modèles par catégorie, avec favoris et récents, peinture (couleur principale et secondaire), réparation, réparation et nettoyage automatiques, boost, nitro, pneus pare-balles, carburant infini, portes, phares, compteur de vitesse en surimpression |
 | Armes | Obtenir et équiper des armes, collections d’armes, recharge, munitions infinies et munitions explosives |

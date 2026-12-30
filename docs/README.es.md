@@ -103,7 +103,7 @@ Si compilas el trainer tú mismo, excluye la carpeta `build` de la misma forma.
 | Pestaña | Destacado |
 | --- | --- |
 | Tienda | Experimental. Compra propiedades y vehículos aquí o desde la aplicación opcional del móvil. Recoge los ingresos manualmente o cada 5 minutos de juego. Las compras se comparten entre todas tus partidas. |
-| Jugador | Modo dios, salud y blindaje, resistencia ilimitada, nivel de búsqueda y nunca buscado, correr rápido, invisibilidad, sin ragdoll, muerte de un disparo, pistola de teletransporte, supersalto, noclip, depósitos bancarios en BuckMe, sin límite de efectivo ni de BuckMe |
+| Jugador | Modo dios, salud y blindaje, resistencia ilimitada, nivel de búsqueda y nunca buscado, correr rápido, invisibilidad, sin ragdoll, muerte de un disparo, pistola de teletransporte, supersalto, noclip, depósitos bancarios en BuckMe (también tu efectivo, desde cualquier lugar), sin límite de efectivo ni de BuckMe |
 | Atributos | Rangos del personaje, forma del cuerpo (grasa y músculo), perfil criminal y puntuación, relación (ambos se pueden bloquear) y dinero |
 | Vehículo | Generar entre 329 modelos por categoría, con favoritos y recientes, pintura (color principal y secundario), reparación, reparación y limpieza automáticas, impulso, nitro, neumáticos antibalas, combustible infinito, puertas, luces, velocímetro superpuesto |
 | Armas | Obtener y equipar armas, colecciones de armas, recarga de munición, munición infinita y munición explosiva |

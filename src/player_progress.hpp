@@ -53,6 +53,11 @@ std::int64_t bank_balance() noexcept;
 std::int64_t bank_limit() noexcept;
 bool add_bank(std::int64_t amount);
 bool set_bank(std::int64_t target); // Only raises the balance: the game takes money out only when it's spent.
+// Cash from the pocket into BuckMe, as at a cash machine; 0, or more than there is, is all of it. What the account
+// can't hold stays in the pocket.
+bool deposit_cash_available() noexcept;
+bool deposit_cash(std::int64_t amount);
+std::int64_t pocket_now() noexcept; // For the menu, like cash_now, but only what the pocket has.
 void tick();
 void shutdown();
 }

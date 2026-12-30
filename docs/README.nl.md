@@ -103,7 +103,7 @@ Bouw je de trainer zelf, sluit dan de map `build` op dezelfde manier uit.
 | Tabblad | Hoogtepunten |
 | --- | --- |
 | Winkel | Experimenteel. Koop vastgoed en voertuigen hier of via de optionele telefoonapp. Haal inkomsten handmatig of elke 5 minuten speeltijd op. Aankopen gelden voor al je opgeslagen spellen. |
-| Speler | Godmodus, gezondheid en pantser, onbeperkt uithoudingsvermogen, wanted-niveau en nooit gezocht, snel rennen, onzichtbaarheid, geen ragdoll, in één schot dood, teleportgeweer, supersprong, noclip, BuckMe-bankstortingen, geen limiet voor contant geld en BuckMe |
+| Speler | Godmodus, gezondheid en pantser, onbeperkt uithoudingsvermogen, wanted-niveau en nooit gezocht, snel rennen, onzichtbaarheid, geen ragdoll, in één schot dood, teleportgeweer, supersprong, noclip, BuckMe-bankstortingen (ook je contante geld, vanaf elke plek), geen limiet voor contant geld en BuckMe |
 | Attributen | Rangen van het personage, lichaamsvorm (vet en spieren), crimineel profiel en score, relatie (beide te vergrendelen) en geld |
 | Voertuig | Spawnen uit 329 modellen per categorie, met favorieten en recent, lak (primaire en secundaire kleur), reparatie, automatisch repareren en schoonmaken, boost, nitro, kogelvrije banden, oneindige brandstof, deuren, lichten, snelheidsmeter-overlay |
 | Wapens | Wapens krijgen en uitrusten, wapencollecties, munitie bijvullen, oneindige munitie en explosieve munitie |

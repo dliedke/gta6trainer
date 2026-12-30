@@ -25,7 +25,7 @@
 # -InstallLocal is for the maintainer's own copy and for in-game tests: the loader often runs from
 # build\install and its DLL is injected into the game, which locks the files. It closes that loader
 # (which unloads the DLL from the games it injected), detaches the DLL from any other runner, installs,
-# and starts the loader again if it was running.
+# and starts the loader again, minimized, if it was running.
 #
 # Works in Windows PowerShell 5.1 and PowerShell 7. Keep this file ASCII.
 
@@ -205,8 +205,11 @@ if ($InstallLocal) {
     $version = Get-CurrentVersion
     Write-Host "Installed $(Get-VersionName) ($version) into $installDir" -ForegroundColor Green
     if ($loaders.Count -gt 0) {
-        Start-Process -FilePath $loaderPath -WorkingDirectory $installDir
-        Write-Host 'Started the loader again.' -ForegroundColor Green
+        # 7 = SW_SHOWMINNOACTIVE: the game being played keeps the focus.
+        $shell = New-Object -ComObject WScript.Shell
+        $shell.CurrentDirectory = $installDir
+        [void]$shell.Run("`"$loaderPath`"", 7)
+        Write-Host 'Started the loader again (minimized).' -ForegroundColor Green
     }
     return
 }

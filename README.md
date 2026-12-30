@@ -103,7 +103,7 @@ If you build the trainer yourself, exclude the `build` folder in the same way.
 | Tab | Highlights |
 | --- | --- |
 | Shop | Experimental. Buy properties and vehicles here or in the optional phone app. Collect income manually or every 5 minutes of play. The trainer shares purchases across all saves. |
-| Player | God mode, health and armour, unlimited stamina, wanted level and never wanted, fast run, invisibility, no ragdoll, one-shot kill, teleport gun, super jump, noclip, BuckMe bank deposits, no limit for cash and BuckMe |
+| Player | God mode, health and armour, unlimited stamina, wanted level and never wanted, fast run, invisibility, no ragdoll, one-shot kill, teleport gun, super jump, noclip, BuckMe bank deposits (your pocket cash too, from anywhere), no limit for cash and BuckMe |
 | Attributes | Character ranks, body shape (fat and muscle), criminal profile and score, relationship (both can be locked) and cash |
 | Vehicle | Spawn from 329 models by category, with favorites and recent, paint (primary and secondary colour), repair, automatic repair and cleaning, boost, nitro, bulletproof tyres, infinite fuel, doors, lights, speedometer overlay |
 | Weapons | Get and equip weapons, weapon collections, ammo refill, infinite ammo and explosive ammo |

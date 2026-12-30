@@ -562,7 +562,7 @@ std::optional<Option> option_from_id(std::string_view id) {
 
 // One-shot buttons that can have a hotkey, like the on/off options. Their ids are stored in the
 // same OptionHotkeys value as the option ids, so they must differ from those; never rename one.
-enum class Action { TeleportYasmani, TeleportTyrone, TeleportRandy, TeleportMoses, SkipMission, Count };
+enum class Action { TeleportYasmani, TeleportTyrone, TeleportRandy, TeleportMoses, SkipMission, DepositCash, Count };
 
 struct ActionSpec {
     Action action;
@@ -582,6 +582,8 @@ constexpr ActionSpec action_specs[]{
     CONTACT_TELEPORT(Action::TeleportRandy, "teleport_randy", Text::TeleportRandy, gf::ContactPlace::Randy),
     CONTACT_TELEPORT(Action::TeleportMoses, "teleport_moses", Text::TeleportMoses, gf::ContactPlace::Moses),
     {Action::SkipMission, "skip_mission", Text::SkipMission, mission_skip::available, mission_skip::skip_stage},
+    {Action::DepositCash, "deposit_all_cash", Text::DepositAllCash, player_progress::deposit_cash_available,
+        [] { return player_progress::deposit_cash(0); }},
 };
 
 #undef CONTACT_TELEPORT
@@ -2843,6 +2845,17 @@ private:
         if (ImGui::Button(text(Text::SetBank))) player_progress::set_bank(bank_amount_);
         ImGui::EndDisabled();
         ImGui::TextWrapped("%s", text(Text::BankHelp));
+        if (const auto pocket = player_progress::pocket_now(); pocket >= 0)
+            ImGui::Text(text(Text::PocketBalance), dollars(pocket).c_str());
+        else
+            ImGui::TextUnformatted(text(Text::PocketBalanceUnavailable));
+        action_button(Action::DepositCash);
+        ImGui::SetNextItemWidth(220.0f * dpi_scale_);
+        ImGui::InputScalar(text(Text::CashToDeposit), ImGuiDataType_S64, &deposit_amount_);
+        ImGui::BeginDisabled(!player_progress::deposit_cash_available() || deposit_amount_ <= 0);
+        if (ImGui::Button(text(Text::DepositCashAmount))) player_progress::deposit_cash(deposit_amount_);
+        ImGui::EndDisabled();
+        ImGui::TextWrapped("%s", text(Text::DepositCashHelp));
         const auto runtime_status = utf8(native_invoker::status());
         ImGui::TextWrapped(text(Text::NativeRuntime), runtime_status.c_str());
     }
@@ -4777,6 +4790,7 @@ private:
     int player_accuracy_{100};
     std::int64_t cash_amount_{999999};
     std::int64_t bank_amount_{1000000};
+    std::int64_t deposit_amount_{10000};
     ULONGLONG next_health_refresh_{};
     ULONGLONG next_world_refresh_{};
     ULONGLONG next_location_load_{};

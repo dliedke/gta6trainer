@@ -105,6 +105,30 @@ public static class LoaderGuiSmoke {
             CloseHandle(process);
         }
     }
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct StartupInfo {
+        public int Size;
+        public string Reserved, Desktop, Title;
+        public int X, Y, Width, Height, Columns, Rows, Fill, Flags;
+        public short Show, Reserved2Size;
+        public IntPtr Reserved2, Input, Output, Error;
+    }
+    [StructLayout(LayoutKind.Sequential)]
+    private struct ProcessInformation { public IntPtr Process, Thread; public int ProcessId, ThreadId; }
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] private static extern bool CreateProcessW(
+        string application,System.Text.StringBuilder command,IntPtr processSecurity,IntPtr threadSecurity,bool inherit,
+        uint flags,IntPtr environment,string directory,ref StartupInfo startup,out ProcessInformation information);
+    // Start-Process -WindowStyle Minimized would still take the focus.
+    public static int StartMinimized(string path) {
+        var startup = new StartupInfo { Flags=0x0001, Show=7 }; // STARTF_USESHOWWINDOW, SW_SHOWMINNOACTIVE
+        startup.Size = Marshal.SizeOf(typeof(StartupInfo));
+        ProcessInformation information;
+        if(!CreateProcessW(path,new System.Text.StringBuilder("\"" + path + "\""),IntPtr.Zero,IntPtr.Zero,false,0,
+            IntPtr.Zero,null,ref startup,out information)) throw new System.ComponentModel.Win32Exception();
+        CloseHandle(information.Thread);
+        CloseHandle(information.Process);
+        return information.ProcessId;
+    }
     public static int SelectedRow(IntPtr list) {
         return SendMessage(list,0x100c,new IntPtr(-1),new IntPtr(0x0002)).ToInt32();
     }
@@ -120,6 +144,9 @@ function Wait-Until {
     }
     throw $Failure
 }
+
+# Minimized and without taking the focus, so a test run does not get in the way of a game being played.
+function Start-GuiLoader { Get-Process -Id ([LoaderGuiSmoke]::StartMinimized($GuiLoader)) }
 
 function Send-ButtonClick {
     param([IntPtr]$Window,[int]$Id)
@@ -142,7 +169,7 @@ try {
         $hostProcess.MainWindowHandle -ne [IntPtr]::Zero
     } 'The VIctory test host did not start.'
 
-    $guiProcess = Start-Process -FilePath $GuiLoader -PassThru
+    $guiProcess = Start-GuiLoader
     Wait-Until {
         $guiProcess.Refresh()
         $guiProcess.MainWindowHandle -ne [IntPtr]::Zero
@@ -214,7 +241,7 @@ try {
     if($LASTEXITCODE -ne 1) { throw 'A process without the game image was taken for the game.' }
     $wait = 17 - ((Get-Date) - $hostProcess.StartTime).TotalSeconds
     if($wait -gt 0) { Start-Sleep -Seconds $wait }
-    $guiProcess = Start-Process -FilePath $GuiLoader -PassThru
+    $guiProcess = Start-GuiLoader
     Start-Sleep -Seconds 7
     $modules = Get-Process -Id $hostProcess.Id -Module -ErrorAction SilentlyContinue
     if($modules.ModuleName -contains 'gta6trainer.dll') { throw 'The loader injected into a window that is not the game.' }
@@ -228,7 +255,7 @@ try {
     Start-Sleep -Seconds 15 # The loader leaves a game alone for its first 15 seconds.
     & $CliLoader check $hostProcess.Id | Out-Null
     if($LASTEXITCODE -ne 0) { throw 'The game image was not recognized.' }
-    $guiProcess = Start-Process -FilePath $GuiLoader -PassThru
+    $guiProcess = Start-GuiLoader
     Wait-Until {
         $modules = Get-Process -Id $hostProcess.Id -Module -ErrorAction SilentlyContinue
         $modules.ModuleName -contains 'gta6trainer.dll'

@@ -103,7 +103,7 @@ Se compili il trainer da te, escludi la cartella `build` allo stesso modo.
 | Scheda | In evidenza |
 | --- | --- |
 | Negozio | Sperimentale. Acquista immobili e veicoli qui o tramite l’app facoltativa sul telefono. Riscuoti le entrate manualmente o ogni 5 minuti di gioco. Gli acquisti valgono per tutti i salvataggi. |
-| Giocatore | Modalità dio, salute e armatura, stamina illimitata, livello di ricercato e mai ricercato, corsa veloce, invisibilità, niente ragdoll, uccisione con un colpo, pistola teletrasporto, super salto, noclip, depositi bancari BuckMe, nessun limite per contanti e BuckMe |
+| Giocatore | Modalità dio, salute e armatura, stamina illimitata, livello di ricercato e mai ricercato, corsa veloce, invisibilità, niente ragdoll, uccisione con un colpo, pistola teletrasporto, super salto, noclip, depositi bancari BuckMe (anche i tuoi contanti, da qualsiasi luogo), nessun limite per contanti e BuckMe |
 | Attributi | Gradi del personaggio, forma del corpo (grasso e muscoli), profilo criminale e punteggio, relazione (entrambi bloccabili) e denaro |
 | Veicolo | Generazione tra 329 modelli per categoria, con preferiti e recenti, verniciatura (colore primario e secondario), riparazione, riparazione e pulizia automatiche, boost, nitro, gomme antiproiettile, carburante infinito, portiere, luci, tachimetro in sovrimpressione |
 | Armi | Ottieni ed equipaggia armi, collezioni di armi, ricarica, munizioni infinite e munizioni esplosive |
