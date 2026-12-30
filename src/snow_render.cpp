@@ -16,6 +16,7 @@
 #include <cstdio>
 #include <cstring>
 #include <memory>
+#include <span>
 #include <string>
 #include <thread>
 #include <unordered_map>
@@ -44,6 +45,13 @@ struct GBuffer {
     std::uint64_t width{};
     std::uint32_t height{};
 };
+// What Tequila's native renderer leaves its textures in differs from list to list, so their layouts are
+// followed from barrier to barrier.
+enum Role : std::size_t { kColour, kNormal, kSpecular, kAmbient, kMotion, kDepth, kRoles };
+using Layouts = std::array<int, kRoles>;
+constexpr Layouts kUnknown{-1, -1, -1, -1, -1, -1};
+enum class Alone { no, yes, unless_drawn };  // unless_drawn: unless the colour is a target when the list starts
+
 struct ListInfo {
     bool begins{};           // the G-buffer becomes the target again: a new frame
     bool colour_readable{};  // at the end of the list, as is the depth
@@ -54,9 +62,16 @@ struct ListInfo {
     int normal_layout{-1};
     int specular_layout{-1};
     int ambient_layout{-1};
+    // Tequila's native mode only.
+    unsigned generation{};
+    Layouts first = kUnknown, last = kUnknown;  // before the list's first barrier and after its last
+    Alone alone{};       // the motion is a target without the colour
+    Alone alone_done{};  // and is not any more
+    bool scene_sure{};   // it came home together with the motion
+    int scene_layout{-1}, output_layout{-1};
 };
 
-SRWLOCK g_lock = SRWLOCK_INIT;  // g_targets, g_gbuffer, g_lists, g_camera
+SRWLOCK g_lock = SRWLOCK_INIT;  // g_targets, g_gbuffer, g_lists, g_camera, g_generation
 SRWLOCK g_marks_lock = SRWLOCK_INIT;  // g_marks
 std::vector<snow_tracks::Mark> g_marks;
 std::unordered_map<std::uintptr_t, Target> g_targets;
@@ -65,6 +80,11 @@ GBuffer g_gbuffer;
 Camera g_camera{};
 bool g_has_camera{};
 std::atomic<ID3D12Resource*> g_colour{}, g_motion{}, g_normal{}, g_specular{}, g_ambient{};
+std::atomic<ID3D12Resource*> g_depth_target{};          // native: drawn into together with the G-buffer
+std::atomic<ID3D12Resource*> g_some_scene{}, g_some_output{};  // native: the last ones seen, to follow them
+std::atomic<ULONGLONG> g_gbuffer_seen{};
+unsigned g_generation{};                     // native: counts the G-buffers
+bool g_native{};                             // set before the hooks are
 std::atomic<std::uint64_t> g_width{};
 std::atomic<std::uint32_t> g_height{};
 std::atomic<std::uint32_t> g_marked{};       // entries in g_lists
@@ -139,9 +159,17 @@ constexpr auto kReadSync = static_cast<D3D12_BARRIER_SYNC>(D3D12_BARRIER_SYNC_AL
 constexpr auto kReadAccess = static_cast<D3D12_BARRIER_ACCESS>(
     D3D12_BARRIER_ACCESS_SHADER_RESOURCE | D3D12_BARRIER_ACCESS_COPY_SOURCE);
 
+// Each queue counts on a fence of its own. Everything goes to the game's queue, but Tequila can have the end
+// of a frame, from the upscaler on, on a second one beside the next frame.
+enum Line : std::size_t { kMainLine, kEndLine, kLines };
+struct Timeline {
+    ComPtr<ID3D12Fence> fence;
+    std::uint64_t value{};  // the last one signalled
+};
 struct Slot {
     ComPtr<ID3D12CommandAllocator> allocator;
     ComPtr<List> list;
+    Line line{};
     std::uint64_t fence{};
 };
 
@@ -157,11 +185,10 @@ struct Renderer {
     ComPtr<ID3D12Resource> track_map, mark_buffer;  // made when there are tracks
     std::uint8_t* mapped_marks{};
     bool map_failed{};
-    ComPtr<ID3D12Fence> fence;
+    std::array<Timeline, kLines> lines;
     HANDLE event{};
     std::uint8_t* mapped{};
     UINT view_step{}, target_step{};
-    std::uint64_t fence_value{};
     std::array<Slot, kSlots> slots;
     unsigned next{};
     // Animation.
@@ -175,7 +202,8 @@ struct Renderer {
     ~Renderer() {
         if (event) CloseHandle(event);
     }
-    bool wait(std::uint64_t value, DWORD timeout) const {
+    bool wait(Line line, std::uint64_t value, DWORD timeout) const {
+        const auto& fence = lines[line].fence;
         if (fence->GetCompletedValue() >= value) return true;
         if (FAILED(fence->SetEventOnCompletion(value, event))) return false;
         const auto until = GetTickCount64() + timeout;
@@ -185,6 +213,9 @@ struct Renderer {
             WaitForSingleObject(event, static_cast<DWORD>(until - now));
         }
         return true;
+    }
+    bool wait_all(DWORD timeout) const {
+        return wait(kMainLine, lines[kMainLine].value, timeout) && wait(kEndLine, lines[kEndLine].value, timeout);
     }
 };
 
@@ -199,6 +230,18 @@ enum class Stage { none, ground, scene };
 Stage g_stage{};            // the last point of the frame that was seen
 ID3D12Resource* g_scene{};  // the lit picture of this frame
 ID3D12Resource* g_depth{};  // the depth that A made readable
+// Tequila's native mode: the G-buffer's layouts after the lists that went out so far.
+Layouts g_layouts = kUnknown;
+unsigned g_layouts_of{};        // the generation they belong to
+unsigned g_followed{};          // frames since they are known without a gap
+bool g_alone{};                 // the motion is a target without the colour, from one list to the next
+unsigned g_mismatches{};
+bool g_reported{};
+ID3D12CommandQueue* g_queue{};  // where A went; only compared
+// The upscaler ran on a compute queue: the flakes go in front of what the queue for the frame's end gets next.
+std::atomic<ID3D12Resource*> g_late_output{};
+Camera g_frame_camera{};
+int g_late_layout{-1};
 
 struct Blobs {
     ComPtr<ID3DBlob> fullscreen_vs, ground_ps, mark_vs, mark_ps, light_cs, average_cs, haze_ps, flake_vs, flake_ps;
@@ -371,7 +414,8 @@ std::unique_ptr<Renderer> make_renderer(ID3D12Device* device) {
     heap.NumDescriptors = kSlots * kRtvCount;
     heap.Flags = D3D12_DESCRIPTOR_HEAP_FLAG_NONE;
     if (SUCCEEDED(status)) status = device->CreateDescriptorHeap(&heap, IID_PPV_ARGS(&r->targets));
-    if (SUCCEEDED(status)) status = device->CreateFence(0, D3D12_FENCE_FLAG_NONE, IID_PPV_ARGS(&r->fence));
+    for (auto& line : r->lines)
+        if (SUCCEEDED(status)) status = device->CreateFence(0, D3D12_FENCE_FLAG_NONE, IID_PPV_ARGS(&line.fence));
     for (auto& slot : r->slots) {
         if (SUCCEEDED(status)) status = device->CreateCommandAllocator(
             D3D12_COMMAND_LIST_TYPE_DIRECT, IID_PPV_ARGS(&slot.allocator));
@@ -405,6 +449,10 @@ D3D12_TEXTURE_BARRIER barrier(ID3D12Resource* resource, D3D12_BARRIER_LAYOUT bef
         case D3D12_BARRIER_LAYOUT_COPY_DEST: return D3D12_BARRIER_SYNC_COPY;
         case D3D12_BARRIER_LAYOUT_SHADER_RESOURCE:
         case D3D12_BARRIER_LAYOUT_UNORDERED_ACCESS: return D3D12_BARRIER_SYNC_ALL_SHADING;
+        case D3D12_BARRIER_LAYOUT_DEPTH_STENCIL_WRITE: return D3D12_BARRIER_SYNC_DEPTH_STENCIL;
+        case D3D12_BARRIER_LAYOUT_COMMON:
+        case D3D12_BARRIER_LAYOUT_DIRECT_QUEUE_COMMON:
+        case D3D12_BARRIER_LAYOUT_DIRECT_QUEUE_GENERIC_READ: return D3D12_BARRIER_SYNC_ALL;
         default: return kReadSync;
         }
     };
@@ -416,6 +464,10 @@ D3D12_TEXTURE_BARRIER barrier(ID3D12Resource* resource, D3D12_BARRIER_LAYOUT bef
         case D3D12_BARRIER_LAYOUT_COPY_DEST: return D3D12_BARRIER_ACCESS_COPY_DEST;
         case D3D12_BARRIER_LAYOUT_SHADER_RESOURCE: return D3D12_BARRIER_ACCESS_SHADER_RESOURCE;
         case D3D12_BARRIER_LAYOUT_UNORDERED_ACCESS: return D3D12_BARRIER_ACCESS_UNORDERED_ACCESS;
+        case D3D12_BARRIER_LAYOUT_DEPTH_STENCIL_WRITE: return D3D12_BARRIER_ACCESS_DEPTH_STENCIL_WRITE;
+        case D3D12_BARRIER_LAYOUT_COMMON:
+        case D3D12_BARRIER_LAYOUT_DIRECT_QUEUE_COMMON:
+        case D3D12_BARRIER_LAYOUT_DIRECT_QUEUE_GENERIC_READ: return D3D12_BARRIER_ACCESS_COMMON;
         default: return kReadAccess;
         }
     };
@@ -431,6 +483,14 @@ D3D12_TEXTURE_BARRIER barrier(ID3D12Resource* resource, D3D12_BARRIER_LAYOUT bef
     if (before == D3D12_BARRIER_LAYOUT_UNDEFINED) result.Flags = D3D12_TEXTURE_BARRIER_FLAG_DISCARD;
     return result;
 }
+
+// Shaders of a direct queue may read a texture in this layout.
+bool readable(D3D12_BARRIER_LAYOUT layout) {
+    return layout == D3D12_BARRIER_LAYOUT_GENERIC_READ || layout == D3D12_BARRIER_LAYOUT_COMMON ||
+        layout == D3D12_BARRIER_LAYOUT_DIRECT_QUEUE_COMMON || layout == D3D12_BARRIER_LAYOUT_DIRECT_QUEUE_GENERIC_READ ||
+        layout == D3D12_BARRIER_LAYOUT_SHADER_RESOURCE;
+}
+D3D12_BARRIER_LAYOUT layout_of(int value) { return static_cast<D3D12_BARRIER_LAYOUT>(value); }
 
 template <std::size_t N>
 void transition(List* list, const std::array<D3D12_TEXTURE_BARRIER, N>& barriers) {
@@ -482,9 +542,18 @@ D3D12_CPU_DESCRIPTOR_HANDLE target_view(Renderer& r, unsigned slot, UINT index, 
 List* begin(Renderer& r, unsigned& index) {
     index = r.next;
     auto& slot = r.slots[index];
-    if (!r.wait(slot.fence, 100)) return nullptr;
+    if (!r.wait(slot.line, slot.fence, 100)) return nullptr;
     if (FAILED(slot.allocator->Reset()) || FAILED(slot.list->Reset(slot.allocator.Get(), nullptr))) return nullptr;
     r.next = (r.next + 1) % kSlots;
+    return slot.list.Get();
+}
+
+// The list goes out with the next submission to that queue.
+List* finish(Renderer& r, unsigned index, Line line) {
+    auto& slot = r.slots[index];
+    if (FAILED(slot.list->Close())) return nullptr;
+    slot.line = line;
+    slot.fence = r.lines[line].value + 1;
     return slot.list.Get();
 }
 
@@ -522,7 +591,7 @@ bool make_copy(Renderer& r, ComPtr<ID3D12Resource>& copy, ID3D12Resource* source
     if (format != DXGI_FORMAT_UNKNOWN) desc.Format = format;
     if (same_size(copy, desc)) return true;
     // Earlier frames may still read the old one.
-    if (copy && !r.wait(r.fence_value, 1000)) return false;
+    if (copy && !r.wait_all(1000)) return false;
     copy.Reset();
     desc.Flags = flags;
     desc.Alignment = 0;
@@ -620,10 +689,12 @@ UINT take_marks(Renderer& r, unsigned slot) {
     return static_cast<UINT>(count);
 }
 
-// A: the G-buffer. The colour was just made readable. The others are still what the game's last pass
-// left them as: render targets, or written by its compute shaders.
-List* record_ground(Renderer& r, const GBuffer& g, ID3D12Resource* depth, const Camera& camera) {
-    if (!make_copy(r, r.colour_copy, g.colour) || !make_copy(r, r.normal_copy, g.normal) ||
+// A: the G-buffer, with the layouts it is in. The colour was just made readable. The others are still what the
+// game's last pass left them as: render targets, or written by its compute shaders.
+List* record_ground(Renderer& r, const GBuffer& g, ID3D12Resource* depth, const Layouts& layouts,
+                    const Camera& camera) {
+    // Without a type, because the shader reads the copy as sRGB.
+    if (!make_copy(r, r.colour_copy, g.colour, DXGI_FORMAT_R8G8B8A8_TYPELESS) || !make_copy(r, r.normal_copy, g.normal) ||
         !make_copy(r, r.cover_mask, g.normal, DXGI_FORMAT_R8_UNORM, D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET))
         return nullptr;
     unsigned slot{};
@@ -635,17 +706,20 @@ List* record_ground(Renderer& r, const GBuffer& g, ID3D12Resource* depth, const 
     constexpr auto dest = D3D12_BARRIER_LAYOUT_COPY_DEST;
     constexpr auto undefined = D3D12_BARRIER_LAYOUT_UNDEFINED;
     constexpr auto sampled = D3D12_BARRIER_LAYOUT_SHADER_RESOURCE;
-    const auto normal = static_cast<D3D12_BARRIER_LAYOUT>(g_normal_layout);
-    const auto specular = static_cast<D3D12_BARRIER_LAYOUT>(g_specular_layout);
-    const auto ambient = static_cast<D3D12_BARRIER_LAYOUT>(g_ambient_layout);
-    transition(list, std::array{barrier(g.colour, read, source), barrier(g.normal, normal, source),
+    const auto colour = layout_of(layouts[kColour]);
+    const auto normal = layout_of(layouts[kNormal]);
+    const auto specular = layout_of(layouts[kSpecular]);
+    const auto ambient = layout_of(layouts[kAmbient]);
+    const auto depth_layout = layout_of(layouts[kDepth]);
+    transition(list, std::array{barrier(g.colour, colour, source), barrier(g.normal, normal, source),
         barrier(r.colour_copy.Get(), undefined, dest), barrier(r.normal_copy.Get(), undefined, dest)});
     list->CopyResource(r.colour_copy.Get(), g.colour);
     list->CopyResource(r.normal_copy.Get(), g.normal);
     transition(list, std::array{barrier(g.colour, source, target), barrier(g.normal, source, target),
         barrier(g.specular, specular, target), barrier(r.cover_mask.Get(), undefined, target),
         barrier(r.colour_copy.Get(), dest, sampled), barrier(r.normal_copy.Get(), dest, sampled)});
-    if (ambient != read) transition(list, std::array{barrier(g.ambient, ambient, read)});
+    if (!readable(ambient)) transition(list, std::array{barrier(g.ambient, ambient, read)});
+    if (!readable(depth_layout)) transition(list, std::array{barrier(depth, depth_layout, sampled)});
 
     texture_view(r, slot, 0, r.colour_copy.Get(), DXGI_FORMAT_R8G8B8A8_UNORM_SRGB);
     texture_view(r, slot, 1, r.normal_copy.Get(), DXGI_FORMAT_R8G8B8A8_UNORM);
@@ -693,13 +767,12 @@ List* record_ground(Renderer& r, const GBuffer& g, ID3D12Resource* depth, const 
     list->OMSetRenderTargets(4, targets, FALSE, nullptr);
     list->SetPipelineState(r.ground.Get());
     list->DrawInstanced(3, 1, 0, 0);
-    transition(list, std::array{barrier(g.colour, target, read), barrier(g.normal, target, normal),
+    transition(list, std::array{barrier(g.colour, target, colour), barrier(g.normal, target, normal),
         barrier(g.specular, target, specular), barrier(r.cover_mask.Get(), target, sampled)});
-    if (ambient != read) transition(list, std::array{barrier(g.ambient, read, ambient)});
-    if (FAILED(list->Close())) return nullptr;
-    r.slots[slot].fence = r.fence_value + 1;
+    if (!readable(ambient)) transition(list, std::array{barrier(g.ambient, read, ambient)});
+    if (!readable(depth_layout)) transition(list, std::array{barrier(depth, sampled, depth_layout)});
     r.mask_frame = r.frames;
-    return list;
+    return finish(r, slot, kMainLine);
 }
 
 // Close flakes one by one, and a wider, sparser volume behind them. The target is bound.
@@ -719,7 +792,8 @@ void draw_flakes(Renderer& r, List* list, unsigned slot, Constants values) {
 
 // B: the lit picture. Both it and the depth are readable. Snow under coloured lamps gets its white
 // back and the veil goes in here; the flakes only when no upscaled picture follows.
-List* record_scene(Renderer& r, ID3D12Resource* scene, ID3D12Resource* depth, const Camera& camera) {
+List* record_scene(Renderer& r, ID3D12Resource* scene, D3D12_BARRIER_LAYOUT scene_layout, ID3D12Resource* depth,
+                   D3D12_BARRIER_LAYOUT depth_layout, const Camera& camera) {
     if (!make_copy(r, r.depth_copy, depth, DXGI_FORMAT_R32_FLOAT) || !make_copy(r, r.scene_copy, scene)) return nullptr;
     const auto desc = scene->GetDesc();
     unsigned slot{};
@@ -731,10 +805,12 @@ List* record_scene(Renderer& r, ID3D12Resource* scene, ID3D12Resource* depth, co
     constexpr auto sampled = D3D12_BARRIER_LAYOUT_SHADER_RESOURCE;
     transition(list, std::array{barrier(r.depth_copy.Get(), undefined, dest),
         barrier(r.scene_copy.Get(), undefined, dest)});
+    if (!readable(depth_layout)) transition(list, std::array{barrier(depth, depth_layout, D3D12_BARRIER_LAYOUT_COPY_SOURCE)});
     const D3D12_TEXTURE_COPY_LOCATION to{r.depth_copy.Get(), D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX, {}};
     const D3D12_TEXTURE_COPY_LOCATION from{depth, D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX, {}};
     list->CopyTextureRegion(&to, 0, 0, 0, &from, nullptr);
     list->CopyResource(r.scene_copy.Get(), scene);
+    if (!readable(depth_layout)) transition(list, std::array{barrier(depth, D3D12_BARRIER_LAYOUT_COPY_SOURCE, depth_layout)});
     transition(list, std::array{barrier(r.depth_copy.Get(), dest, sampled),
         barrier(r.scene_copy.Get(), dest, sampled)});
 
@@ -759,23 +835,20 @@ List* record_scene(Renderer& r, ID3D12Resource* scene, ID3D12Resource* depth, co
     list->Dispatch(1, 1, 1);
     light_barrier(r, list, true);
 
-    transition(list, std::array{barrier(scene, D3D12_BARRIER_LAYOUT_GENERIC_READ,
-        D3D12_BARRIER_LAYOUT_RENDER_TARGET)});
+    transition(list, std::array{barrier(scene, scene_layout, D3D12_BARRIER_LAYOUT_RENDER_TARGET)});
     list->OMSetRenderTargets(1, &target, FALSE, nullptr);
     list->SetGraphicsRootShaderResourceView(2, r.light_buffer->GetGPUVirtualAddress());
     list->SetGraphicsRootConstantBufferView(0, constants);
     list->SetPipelineState(r.haze.Get());
     list->DrawInstanced(3, 1, 0, 0);
     if (r.frames - r.output_frame > 10) draw_flakes(r, list, slot, values);
-    transition(list, std::array{barrier(scene, D3D12_BARRIER_LAYOUT_RENDER_TARGET,
-        D3D12_BARRIER_LAYOUT_GENERIC_READ)});
-    if (FAILED(list->Close())) return nullptr;
-    r.slots[slot].fence = r.fence_value + 1;
-    return list;
+    transition(list, std::array{barrier(scene, D3D12_BARRIER_LAYOUT_RENDER_TARGET, scene_layout)});
+    return finish(r, slot, kMainLine);
 }
 
 // C: the upscaled picture. The upscaler takes small fast things for noise, so the flakes come after it.
-List* record_flakes(Renderer& r, ID3D12Resource* output, const Camera& camera) {
+List* record_flakes(Renderer& r, ID3D12Resource* output, D3D12_BARRIER_LAYOUT layout, Line line,
+                    const Camera& camera) {
     const auto desc = output->GetDesc();
     unsigned slot{};
     auto* list = begin(r, slot);
@@ -786,16 +859,12 @@ List* record_flakes(Renderer& r, ID3D12Resource* output, const Camera& camera) {
     texture_view(r, slot, kTrackView, nullptr, kMapFormat);
     const auto target = target_view(r, slot, 0, output, DXGI_FORMAT_R16G16B16A16_FLOAT);
     bind(r, list, slot, desc.Width, desc.Height);
-    transition(list, std::array{barrier(output, D3D12_BARRIER_LAYOUT_GENERIC_READ,
-        D3D12_BARRIER_LAYOUT_RENDER_TARGET)});
+    transition(list, std::array{barrier(output, layout, D3D12_BARRIER_LAYOUT_RENDER_TARGET)});
     list->OMSetRenderTargets(1, &target, FALSE, nullptr);
     list->SetGraphicsRootShaderResourceView(2, r.light_buffer->GetGPUVirtualAddress());
     draw_flakes(r, list, slot, make_constants(r, camera, desc.Width, desc.Height));
-    transition(list, std::array{barrier(output, D3D12_BARRIER_LAYOUT_RENDER_TARGET,
-        D3D12_BARRIER_LAYOUT_GENERIC_READ)});
-    if (FAILED(list->Close())) return nullptr;
-    r.slots[slot].fence = r.fence_value + 1;
-    return list;
+    transition(list, std::array{barrier(output, D3D12_BARRIER_LAYOUT_RENDER_TARGET, layout)});
+    return finish(r, slot, line);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -806,18 +875,20 @@ using CreateRtvFn = void(STDMETHODCALLTYPE*)(ID3D12Device*, ID3D12Resource*,
 using SetTargetsFn = void(STDMETHODCALLTYPE*)(List*, UINT, const D3D12_CPU_DESCRIPTOR_HANDLE*, BOOL,
     const D3D12_CPU_DESCRIPTOR_HANDLE*);
 using BarrierFn = void(STDMETHODCALLTYPE*)(List*, UINT32, const D3D12_BARRIER_GROUP*);
+using OldBarrierFn = void(STDMETHODCALLTYPE*)(List*, UINT, const D3D12_RESOURCE_BARRIER*);
 using ResetFn = HRESULT(STDMETHODCALLTYPE*)(List*, ID3D12CommandAllocator*, ID3D12PipelineState*);
 using ExecuteFn = void(STDMETHODCALLTYPE*)(ID3D12CommandQueue*, UINT, ID3D12CommandList* const*);
 CreateRtvFn g_create_rtv{};
 SetTargetsFn g_set_targets{};
 BarrierFn g_barrier{};
+OldBarrierFn g_old_barrier{};
 ResetFn g_reset{};
 ExecuteFn g_execute{};
 
 void STDMETHODCALLTYPE hooked_create_rtv(ID3D12Device* device, ID3D12Resource* resource,
         const D3D12_RENDER_TARGET_VIEW_DESC* desc, D3D12_CPU_DESCRIPTOR_HANDLE handle) {
     const ActiveCall active;
-    if (!t_own_work) {
+    if (!t_own_work && !g_native) {
         const Exclusive guard(g_lock);
         if (g_targets.size() > 100000) g_targets.clear();
         g_targets[handle.ptr] = {resource, desc ? desc->Format : DXGI_FORMAT_UNKNOWN};
@@ -908,10 +979,23 @@ void learn_targets(List* list, const D3D12_CPU_DESCRIPTOR_HANDLE* handles, bool 
 void STDMETHODCALLTYPE hooked_set_targets(List* list, UINT count, const D3D12_CPU_DESCRIPTOR_HANDLE* handles,
         BOOL range, const D3D12_CPU_DESCRIPTOR_HANDLE* depth) {
     const ActiveCall active;
-    if (count == 6 && handles && !t_own_work) learn_targets(list, handles, range != FALSE);
+    if (count == 6 && handles && !t_own_work && !g_native) learn_targets(list, handles, range != FALSE);
     g_set_targets(list, count, handles, range, depth);
 }
 
+bool is_picture(const D3D12_RESOURCE_DESC& desc) {
+    constexpr auto flags = D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET | D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS;
+    return desc.Format == DXGI_FORMAT_R16G16B16A16_FLOAT && (desc.Flags & flags) == flags &&
+        desc.DepthOrArraySize == 1 && desc.MipLevels == 1;
+}
+
+// What the upscaler writes: the picture's format and shape, at least as large.
+bool fits_output(const D3D12_RESOURCE_DESC& desc) {
+    const auto width = g_width.load();
+    const auto height = g_height.load();
+    return is_picture(desc) && height && desc.Width >= width && desc.Height + 16 > height &&
+        std::abs(static_cast<double>(desc.Width) * height / (static_cast<double>(width) * desc.Height) - 1.0) < 0.03;
+}
 
 void watch(List* list, const D3D12_TEXTURE_BARRIER& b) {
     const auto before = b.LayoutBefore, after = b.LayoutAfter;
@@ -949,15 +1033,7 @@ void watch(List* list, const D3D12_TEXTURE_BARRIER& b) {
             desc.Height == g_height.load() && (desc.Flags & D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET))
             with_info([&](ListInfo& info) { info.scene = resource; });
     } else if (before == D3D12_BARRIER_LAYOUT_UNORDERED_ACCESS) {
-        // What the upscaler wrote: the picture's format and shape, at least as large.
-        const auto desc = resource->GetDesc();
-        const auto width = g_width.load();
-        const auto height = g_height.load();
-        constexpr auto flags = D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET | D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS;
-        if (desc.Format == DXGI_FORMAT_R16G16B16A16_FLOAT && (desc.Flags & flags) == flags && height &&
-            desc.DepthOrArraySize == 1 && desc.MipLevels == 1 && desc.Width >= width && desc.Height + 16 > height &&
-            std::abs(static_cast<double>(desc.Width) * height / (static_cast<double>(width) * desc.Height) - 1.0) < 0.03)
-            with_info([&](ListInfo& info) { info.output = resource; });
+        if (fits_output(resource->GetDesc())) with_info([&](ListInfo& info) { info.output = resource; });
     } else if (before == D3D12_BARRIER_LAYOUT_DEPTH_STENCIL_WRITE) {
         const auto desc = resource->GetDesc();
         if (desc.Format == DXGI_FORMAT_R32G8X24_TYPELESS && desc.Width == g_width.load() &&
@@ -966,20 +1042,194 @@ void watch(List* list, const D3D12_TEXTURE_BARRIER& b) {
     }
 }
 
+// Tequila's native renderer rests every texture in one of two layouts that allow everything but drawing and
+// writing, and a list may leave to the next what it did not turn back. So no layout tells the points of the
+// frame, but which textures are targets together does.
+bool at_home(int layout) {
+    return layout == D3D12_BARRIER_LAYOUT_COMMON || layout == D3D12_BARRIER_LAYOUT_DIRECT_QUEUE_COMMON;
+}
+
+// The targets of a pass come in one call, in their order. The G-buffer has six.
+void learn_native(List* list, const std::array<ID3D12Resource*, 6>& targets) {
+    const auto now = GetTickCount64();
+    if (targets[0] == g_colour.load(std::memory_order_acquire) && targets[1] == g_normal.load() &&
+        targets[2] == g_specular.load() && targets[3] == g_ambient.load())
+        return g_gbuffer_seen.store(now, std::memory_order_release);
+    GBuffer found{targets[0], targets[1], targets[2], targets[3]};
+    for (std::size_t i = 0; i < targets.size(); ++i) {
+        const auto desc = targets[i]->GetDesc();
+        if (i == 0) {
+            found.width = desc.Width;
+            found.height = desc.Height;
+        }
+        if (desc.Width != found.width || desc.Height != found.height || desc.MipLevels != 1 ||
+            desc.SampleDesc.Count != 1) return;
+        if (i >= 4 && !found.motion && desc.Format == DXGI_FORMAT_R16G16_FLOAT) found.motion = targets[i];
+        else if (desc.Format != DXGI_FORMAT_R8G8B8A8_UNORM) return;
+    }
+    if (!found.motion) return;
+    // Mirrors and reflections have a smaller one in between.
+    if (g_colour.load(std::memory_order_acquire) && now - g_gbuffer_seen.load(std::memory_order_acquire) < 1000 &&
+        found.width * found.height <= g_width.load() * g_height.load()) return;
+    if (!take_device(list)) return;
+    const Exclusive guard(g_lock);
+    ++g_generation;
+    use_gbuffer(found);
+    g_depth_target.store(nullptr);
+    g_some_scene.store(nullptr);
+    g_some_output.store(nullptr);
+    g_gbuffer_seen.store(now, std::memory_order_release);
+}
+
+int role_of(ID3D12Resource* resource) {
+    if (resource == g_colour.load(std::memory_order_acquire)) return kColour;
+    if (resource == g_normal.load(std::memory_order_acquire)) return kNormal;
+    if (resource == g_specular.load(std::memory_order_acquire)) return kSpecular;
+    if (resource == g_ambient.load(std::memory_order_acquire)) return kAmbient;
+    if (resource == g_motion.load(std::memory_order_acquire)) return kMotion;
+    if (resource == g_depth_target.load(std::memory_order_acquire)) return kDepth;
+    return -1;
+}
+
+struct Change {
+    ID3D12Resource* resource{};
+    int before{}, after{};
+    int role{-1};
+    bool scene{}, output{};  // what it could be besides
+};
+
+void note(ListInfo& info, const std::vector<Change>& changes) {
+    constexpr int target = D3D12_BARRIER_LAYOUT_RENDER_TARGET;
+    constexpr int written = D3D12_BARRIER_LAYOUT_UNORDERED_ACCESS;
+    bool motion_home{};
+    for (const auto& change : changes) {
+        if (change.role < 0) continue;
+        if (change.role == kDepth && info.depth != change.resource) {
+            info.depth = change.resource;
+            info.first[kDepth] = -1;
+        }
+        if (info.first[change.role] < 0) info.first[change.role] = change.before;
+        info.last[change.role] = change.after;
+        if (change.role == kColour && change.after == target &&
+            (at_home(change.before) || change.before == D3D12_BARRIER_LAYOUT_UNDEFINED)) info.begins = true;
+    }
+    for (const auto& change : changes) {
+        if (change.role != kMotion) continue;
+        if (change.after == target) {
+            const int colour = info.last[kColour];
+            info.alone = colour == target ? Alone::no : colour >= 0 ? Alone::yes : Alone::unless_drawn;
+        } else if (change.before == target && info.alone != Alone::no) {
+            info.alone_done = info.alone;
+            info.alone = Alone::no;
+        }
+        motion_home = at_home(change.after) && (change.before == target || change.before == written);
+        info.motion_readable = motion_home;
+    }
+    for (const auto& change : changes) {
+        if (change.role >= 0) continue;
+        // The picture comes home together with the motion; others of its kind do in the same list.
+        if (change.scene && (motion_home || !info.scene_sure)) {
+            info.scene = change.resource;
+            info.scene_sure = motion_home;
+        }
+        if (change.output) info.output = change.resource;
+        if (change.resource == info.scene) info.scene_layout = change.after;
+        if (change.resource == info.output) info.output_layout = change.after;
+    }
+}
+
+// The changes of one call.
+void watch_native(List* list, std::vector<Change>& changes) {
+    constexpr int target = D3D12_BARRIER_LAYOUT_RENDER_TARGET;
+    constexpr int written = D3D12_BARRIER_LAYOUT_UNORDERED_ACCESS;
+    std::array<ID3D12Resource*, 6> targets{};
+    std::size_t bound{};
+    for (const auto& change : changes) {
+        if (change.after != target || change.before == target) continue;
+        if (bound < targets.size()) targets[bound] = change.resource;
+        ++bound;
+    }
+    if (bound == targets.size()) learn_native(list, targets);
+    if (!g_colour.load(std::memory_order_acquire)) return;
+
+    bool drawn{};  // the colour or the motion becomes a target
+    for (auto& change : changes) {
+        change.role = role_of(change.resource);
+        if ((change.role == kColour || change.role == kMotion) && change.after == target) drawn = true;
+    }
+    for (auto& change : changes) {
+        if (change.role >= 0) continue;
+        if (drawn && change.after == D3D12_BARRIER_LAYOUT_DEPTH_STENCIL_WRITE) {
+            const auto desc = change.resource->GetDesc();
+            if (desc.Format == DXGI_FORMAT_R32G8X24_TYPELESS && desc.Width == g_width.load() &&
+                desc.Height == g_height.load() && !(desc.Flags & D3D12_RESOURCE_FLAG_DENY_SHADER_RESOURCE)) {
+                g_depth_target.store(change.resource, std::memory_order_release);
+                change.role = kDepth;
+            }
+        } else if (at_home(change.after) && (change.before == target || change.before == written)) {
+            const auto desc = change.resource->GetDesc();
+            change.scene = is_picture(desc) && desc.Width == g_width.load() && desc.Height == g_height.load();
+            change.output = change.before == written && fits_output(desc);
+            if (change.scene) g_some_scene.store(change.resource, std::memory_order_release);
+            if (change.output) g_some_output.store(change.resource, std::memory_order_release);
+        }
+    }
+    std::erase_if(changes, [](const Change& change) {
+        return change.role < 0 && !change.scene && !change.output &&
+            change.resource != g_some_scene.load(std::memory_order_acquire) &&
+            change.resource != g_some_output.load(std::memory_order_acquire);
+    });
+    if (changes.empty()) return;
+    const Exclusive guard(g_lock);
+    auto& info = g_lists[list];
+    if (info.generation != g_generation) {
+        info = {};
+        info.generation = g_generation;
+    }
+    note(info, changes);
+    g_marked.store(static_cast<std::uint32_t>(g_lists.size()), std::memory_order_release);
+}
+
 void STDMETHODCALLTYPE hooked_barrier(List* list, UINT32 count, const D3D12_BARRIER_GROUP* groups) {
     const ActiveCall active;
     if (!t_own_work && groups) {
+        thread_local std::vector<Change> changes;
+        changes.clear();
         for (UINT32 i = 0; i < count; ++i) {
             if (groups[i].Type != D3D12_BARRIER_TYPE_TEXTURE) continue;
             for (UINT32 k = 0; k < groups[i].NumBarriers; ++k) {
                 const auto& b = groups[i].pTextureBarriers[k];
                 if (!b.pResource) continue;
+                if (g_native) {
+                    if (b.LayoutBefore != b.LayoutAfter)
+                        changes.push_back({b.pResource, static_cast<int>(b.LayoutBefore), static_cast<int>(b.LayoutAfter)});
+                    continue;
+                }
                 learn_from_barrier(list, b);
                 if (g_colour.load(std::memory_order_acquire)) watch(list, b);
             }
         }
+        if (!changes.empty()) watch_native(list, changes);
     }
     g_barrier(list, count, groups);
+}
+
+// Native mode only: AMD's upscaler has the older kind of barriers for the picture it writes.
+void STDMETHODCALLTYPE hooked_old_barrier(List* list, UINT count, const D3D12_RESOURCE_BARRIER* barriers) {
+    const ActiveCall active;
+    if (!t_own_work && barriers && g_colour.load(std::memory_order_acquire)) {
+        thread_local std::vector<Change> changes;
+        changes.clear();
+        for (UINT i = 0; i < count; ++i) {
+            if (barriers[i].Type != D3D12_RESOURCE_BARRIER_TYPE_TRANSITION) continue;
+            const auto& t = barriers[i].Transition;
+            if (t.pResource && t.StateBefore == D3D12_RESOURCE_STATE_UNORDERED_ACCESS &&
+                t.StateAfter == D3D12_RESOURCE_STATE_COMMON && role_of(t.pResource) < 0)
+                changes.push_back({t.pResource, D3D12_BARRIER_LAYOUT_UNORDERED_ACCESS, D3D12_BARRIER_LAYOUT_COMMON});
+        }
+        if (!changes.empty()) watch_native(list, changes);
+    }
+    g_old_barrier(list, count, barriers);
 }
 
 HRESULT STDMETHODCALLTYPE hooked_reset(List* list, ID3D12CommandAllocator* allocator, ID3D12PipelineState* state) {
@@ -992,15 +1242,128 @@ HRESULT STDMETHODCALLTYPE hooked_reset(List* list, ID3D12CommandAllocator* alloc
     return g_reset(list, allocator, state);
 }
 
+// Which of the three points the end of a list is.
+struct Points {
+    bool ground{}, scene{}, output{};
+};
+
+Points points_of(const ListInfo& info, bool direct) {
+    if (direct && info.begins) {
+        g_ground_due = true;
+        g_stage = Stage::none;
+    }
+    Points found;
+    // Later lists of the frame make the colour and the depth readable once more; only the first is A.
+    found.ground = direct && g_ground_due && info.colour_readable && info.depth;
+    found.scene = direct && !found.ground && info.motion_readable && info.scene && g_stage == Stage::ground;
+    found.output = direct && !found.ground && !found.scene && info.output && g_stage == Stage::scene &&
+        info.output != g_scene;
+    return found;
+}
+
+// Follows the layouts, then finds the point. The colour comes home many times while the G-buffer is drawn. What
+// ends it is a pass that only adds motion.
+Points points_of_native(const ListInfo& info, unsigned generation, ID3D12CommandQueue* queue, bool direct) {
+    if (info.generation != generation) return {};  // of a G-buffer that is gone
+    if (g_layouts_of != generation) {
+        g_layouts = kUnknown;
+        g_layouts_of = generation;
+        g_followed = 0;
+        g_alone = false;
+        g_ground_due = false;
+        g_reported = false;
+        g_depth = nullptr;
+        g_stage = Stage::none;
+    }
+    const bool colour_drawn = g_layouts[kColour] == D3D12_BARRIER_LAYOUT_RENDER_TARGET;
+    const auto alone = [&](Alone value) {
+        return value == Alone::yes || (value == Alone::unless_drawn && !colour_drawn);
+    };
+    const bool done = alone(info.alone_done) ||
+        (g_alone && info.first[kMotion] == D3D12_BARRIER_LAYOUT_RENDER_TARGET);
+    if (info.last[kMotion] >= 0) g_alone = alone(info.alone);
+    if (info.depth && info.depth != g_depth) {
+        g_depth = info.depth;
+        g_layouts[kDepth] = -1;
+    }
+    for (std::size_t role = 0; role < kRoles; ++role) {
+        if (info.first[role] < 0) continue;
+        if (g_layouts[role] >= 0 && g_layouts[role] != info.first[role] &&
+            info.first[role] != D3D12_BARRIER_LAYOUT_UNDEFINED) {
+            // A barrier with a wrong layout can cost the game its device, so better no snow for a moment.
+            g_followed = 0;
+            if (++g_mismatches == 1)
+                log("Snow: texture " + std::to_string(role) + " was in layout " + std::to_string(info.first[role]) +
+                    " instead of " + std::to_string(g_layouts[role]) + ".");
+        }
+        g_layouts[role] = info.last[role];
+    }
+    if (direct && info.begins) {
+        g_ground_due = true;
+        g_stage = Stage::none;
+        g_late_output.store(nullptr, std::memory_order_release);
+    }
+    Points found;
+    found.ground = direct && g_ground_due && done && g_depth;
+    if (found.ground) ++g_followed;
+    found.scene = queue == g_queue && !found.ground && info.motion_readable && info.scene && g_stage == Stage::ground;
+    // The upscaler may have a queue of its own.
+    found.output = !found.ground && !found.scene && info.output && g_stage == Stage::scene && info.output != g_scene;
+    return found;
+}
+
+bool usable_depth(int layout) {
+    return layout >= 0 && (readable(layout_of(layout)) || layout == D3D12_BARRIER_LAYOUT_DEPTH_STENCIL_WRITE);
+}
+
+// Every layout is known, and the lists can change it and put it back.
+bool usable(const Layouts& layouts) {
+    for (const auto role : {kNormal, kSpecular, kAmbient, kColour}) {
+        const auto layout = layout_of(layouts[role]);
+        if (layouts[role] < 0 || (!readable(layout) && layout != D3D12_BARRIER_LAYOUT_RENDER_TARGET &&
+            layout != D3D12_BARRIER_LAYOUT_UNORDERED_ACCESS)) return false;
+    }
+    return usable_depth(layouts[kDepth]);
+}
+
+void submit(ID3D12CommandQueue* queue, const std::vector<ID3D12CommandList*>& lists, Line line) {
+    auto& timeline = g_renderer->lines[line];
+    g_execute(queue, static_cast<UINT>(lists.size()), lists.data());
+    queue->Signal(timeline.fence.Get(), ++timeline.value);
+}
+
+// The first submission to the queue for the end of the frame after the upscaler ran on a compute queue. It
+// already waits for the upscaler. False: nothing was submitted.
+bool submit_late_flakes(ID3D12CommandQueue* queue, UINT count, ID3D12CommandList* const* lists) {
+    auto* const output = g_late_output.load(std::memory_order_acquire);
+    if (!output || queue == g_queue || queue->GetDesc().Type != D3D12_COMMAND_LIST_TYPE_DIRECT) return false;
+    g_late_output.store(nullptr, std::memory_order_release);
+    if (!g_renderer || g_failed.load(std::memory_order_acquire)) return false;
+    auto& r = *g_renderer;
+    const bool wanted = r.frames - r.output_frame <= 10 && r.depth_copy && r.falling > 0.0f && r.outdoors > 0.0f;
+    r.output_frame = r.frames;
+    if (!wanted) return false;
+    auto* const own = record_flakes(r, output, layout_of(g_late_layout), kEndLine, g_frame_camera);
+    if (!own) return false;
+    // B left the depth and the light on the other queue.
+    queue->Wait(r.lines[kMainLine].fence.Get(), r.lines[kMainLine].value);
+    std::vector<ID3D12CommandList*> submission{own};
+    submission.insert(submission.end(), lists, lists + count);
+    submit(queue, submission, kEndLine);
+    return true;
+}
+
 void STDMETHODCALLTYPE hooked_execute(ID3D12CommandQueue* queue, UINT count, ID3D12CommandList* const* lists) {
     const ActiveCall active;
-    if (t_own_work || !lists || !g_marked.load(std::memory_order_acquire)) return g_execute(queue, count, lists);
+    if (t_own_work || !lists || (!g_marked.load(std::memory_order_acquire) &&
+        !g_late_output.load(std::memory_order_acquire))) return g_execute(queue, count, lists);
 
     struct Found { UINT index; ListInfo info; };
     std::vector<Found> found;
     GBuffer gbuffer;
     Camera camera;
     bool has_camera{};
+    unsigned generation{};
     {
         const Exclusive guard(g_lock);
         for (UINT i = 0; i < count; ++i) {
@@ -1013,53 +1376,71 @@ void STDMETHODCALLTYPE hooked_execute(ID3D12CommandQueue* queue, UINT count, ID3
         gbuffer = g_gbuffer;
         camera = g_camera;
         has_camera = g_has_camera;
+        generation = g_generation;
     }
-    if (found.empty()) return g_execute(queue, count, lists);
+    if (found.empty() && !g_late_output.load(std::memory_order_acquire)) return g_execute(queue, count, lists);
 
     const Exclusive guard(g_render_lock);
     std::vector<ID3D12CommandList*> submission;
     UINT copied{};
+    Line line = g_native && g_queue && queue != g_queue ? kEndLine : kMainLine;
     t_own_work = true;
     const bool direct = queue->GetDesc().Type == D3D12_COMMAND_LIST_TYPE_DIRECT;
+    const bool late = submit_late_flakes(queue, count, lists);
     for (const auto& [index, info] : found) {
         if (info.normal_layout >= 0) g_normal_layout = info.normal_layout;
         if (info.specular_layout >= 0) g_specular_layout = info.specular_layout;
         if (info.ambient_layout >= 0) g_ambient_layout = info.ambient_layout;
-        if (direct && info.begins) {
-            g_ground_due = true;
-            g_stage = Stage::none;
-        }
-        // Later lists of the frame make the colour and the depth readable once more; only the first is A.
-        const bool ground = direct && g_ground_due && info.colour_readable && info.depth;
-        const bool scene = direct && !ground && info.motion_readable && info.scene && g_stage == Stage::ground;
-        const bool output = direct && !ground && !scene && info.output && g_stage == Stage::scene &&
-            info.output != g_scene;
+        const auto [ground, scene, output] = g_native ? points_of_native(info, generation, queue, direct) : points_of(info, direct);
         if (!ground && !scene && !output) continue;
         g_last_frame.store(GetTickCount64(), std::memory_order_release);
+        constexpr int read = D3D12_BARRIER_LAYOUT_GENERIC_READ;
+        const Layouts layouts = g_native ? g_layouts :
+            Layouts{read, g_normal_layout, g_specular_layout, g_ambient_layout, read, read};
         if (ground) {
-            g_depth = info.depth;
+            g_depth = info.depth ? info.depth : g_depth;
             g_ground_due = false;
+            g_queue = queue;
+            line = kMainLine;
+            g_frame_camera = camera;
         }
+        // One camera for the whole frame: the script can be at the next one before the upscaler is done.
+        if (g_native) camera = g_frame_camera;
         List* own{};
-        if (g_renderer && has_camera && !g_failed.load(std::memory_order_acquire)) {
+        if (g_renderer && has_camera && !late && !g_failed.load(std::memory_order_acquire)) {
             auto& r = *g_renderer;
-            const auto usable = [](int layout) {
-                return layout == D3D12_BARRIER_LAYOUT_RENDER_TARGET || layout == D3D12_BARRIER_LAYOUT_GENERIC_READ ||
-                    layout == D3D12_BARRIER_LAYOUT_UNORDERED_ACCESS;
-            };
+            const bool followed = !g_native || g_followed > 2;
             if (ground) {
                 advance(r, camera.outdoors);
-                if (r.cover > 0.0f && r.outdoors > 0.0f && usable(g_normal_layout) && usable(g_specular_layout) &&
-                    usable(g_ambient_layout))
-                    own = record_ground(r, gbuffer, info.depth, camera);
+                if (r.cover > 0.0f && r.outdoors > 0.0f && followed && usable(layouts))
+                    own = record_ground(r, gbuffer, g_depth, layouts, camera);
             } else if (output) {
-                if (r.depth_copy && r.falling > 0.0f && r.outdoors > 0.0f) {
+                if (!direct) {
+                    g_late_layout = info.output_layout;
+                    g_late_output.store(info.output, std::memory_order_release);
+                } else {
                     // Not in a frame that already got its flakes at B.
-                    if (r.frames - r.output_frame <= 10) own = record_flakes(r, info.output, camera);
+                    if (r.depth_copy && r.falling > 0.0f && r.outdoors > 0.0f && r.frames - r.output_frame <= 10)
+                        own = record_flakes(r, info.output, layout_of(g_native ? info.output_layout : read),
+                            line, camera);
+                    if (own && line == kEndLine)
+                        queue->Wait(r.lines[kMainLine].fence.Get(), r.lines[kMainLine].value);
+                    r.output_frame = r.frames;
                 }
-                r.output_frame = r.frames;
-            } else if ((r.falling > 0.0f || r.cover > 0.0f) && r.outdoors > 0.0f) {
-                own = record_scene(r, info.scene, g_depth, camera);
+                if (g_native && !g_reported) {
+                    g_reported = true;
+                    const auto desc = info.output->GetDesc();
+                    log("Snow: native frame of " + std::to_string(gbuffer.width) + "x" + std::to_string(gbuffer.height) +
+                        ", upscaled to " + std::to_string(desc.Width) + "x" + std::to_string(desc.Height) +
+                        (direct ? "." : " on a compute queue."));
+                }
+            } else if ((r.falling > 0.0f || r.cover > 0.0f) && r.outdoors > 0.0f && followed &&
+                       usable_depth(layouts[kDepth])) {
+                own = record_scene(r, info.scene, layout_of(g_native ? info.scene_layout : read), g_depth,
+                    layout_of(layouts[kDepth]), camera);
+                // The flakes of the frame before may still read the depth and the light this one writes.
+                const auto& end = r.lines[kEndLine];
+                if (own && end.fence->GetCompletedValue() < end.value) queue->Wait(end.fence.Get(), end.value);
             }
         }
         g_stage = ground ? Stage::ground : scene ? Stage::scene : Stage::none;
@@ -1069,13 +1450,14 @@ void STDMETHODCALLTYPE hooked_execute(ID3D12CommandQueue* queue, UINT count, ID3
         submission.push_back(own);
         copied = index + 1;
     }
-    if (submission.empty()) {
-        t_own_work = false;
-        return g_execute(queue, count, lists);
+    if (!late) {
+        if (submission.empty()) {
+            g_execute(queue, count, lists);
+        } else {
+            submission.insert(submission.end(), lists + copied, lists + count);
+            submit(queue, submission, line);
+        }
     }
-    submission.insert(submission.end(), lists + copied, lists + count);
-    g_execute(queue, static_cast<UINT>(submission.size()), submission.data());
-    queue->Signal(g_renderer->fence.Get(), ++g_renderer->fence_value);
     t_own_work = false;
 }
 
@@ -1084,7 +1466,7 @@ struct Hook {
     void* replacement{};
     void** original{};
 };
-std::array<Hook, 5> g_hooks{};
+std::array<Hook, 6> g_hooks{};  // the last one only in native mode
 
 // The shaders and the pipelines take seconds while the game keeps the processor busy. The menu's thread
 // must not wait for them: its window belongs to the game's, and the game would stop taking input too.
@@ -1144,6 +1526,8 @@ bool find_methods() {
         {method(list.Get(), 80), reinterpret_cast<void*>(&hooked_barrier), reinterpret_cast<void**>(&g_barrier)},
         {method(list.Get(), 10), reinterpret_cast<void*>(&hooked_reset), reinterpret_cast<void**>(&g_reset)},
         {method(queue.Get(), 10), reinterpret_cast<void*>(&hooked_execute), reinterpret_cast<void**>(&g_execute)},
+        {g_native ? method(list.Get(), 26) : nullptr, reinterpret_cast<void*>(&hooked_old_barrier),
+            reinterpret_cast<void**>(&g_old_barrier)},
     }};
     return true;
 }
@@ -1153,19 +1537,22 @@ bool find_methods() {
 bool installed() noexcept { return g_installed; }
 bool prepared() noexcept { return g_renderer != nullptr; }
 
-bool install(Log output) noexcept {
+bool install(Log output, bool native) noexcept {
     if (g_installed) return true;
     g_log = output;
+    g_native = native;
     if (!find_methods()) return false;
     g_failed = false;
     std::size_t created{};
     MH_STATUS status = MH_OK;
     for (; created < g_hooks.size(); ++created) {
+        if (!g_hooks[created].target) continue;
         status = MH_CreateHook(g_hooks[created].target, g_hooks[created].replacement, g_hooks[created].original);
         if (status != MH_OK) break;
     }
     if (status == MH_OK) {
-        for (const auto& hook : g_hooks) MH_QueueEnableHook(hook.target);
+        for (const auto& hook : g_hooks)
+            if (hook.target) MH_QueueEnableHook(hook.target);
         status = MH_ApplyQueued();
     }
     g_installed = true;
@@ -1241,7 +1628,7 @@ bool remove() noexcept {
     }
     if (g_renderer) {
         const auto frames = g_renderer->frames;
-        if (g_renderer->wait(g_renderer->fence_value, 3000)) {
+        if (g_renderer->wait_all(3000)) {
             g_renderer.reset();
         } else {
             log("The GPU did not finish the last snow frame; its resources stay allocated.");
@@ -1255,6 +1642,11 @@ bool remove() noexcept {
     g_marked = 0;
     g_gbuffer = {};
     g_colour = g_normal = g_specular = g_ambient = g_motion = nullptr;
+    g_depth_target = g_some_scene = g_some_output = g_late_output = nullptr;
+    g_layouts = kUnknown;
+    g_layouts_of = g_followed = g_mismatches = 0;
+    g_alone = g_reported = false;
+    g_queue = nullptr;
     g_width = 0;
     g_height = 0;
     g_normal_layout = g_specular_layout = g_ambient_layout = -1;

@@ -20,7 +20,8 @@ A single-player GTA VI trainer for Windows x64. This is a fork of [oakboat/gta6m
     <td align="center" width="50%"><img src="docs/images/snow-day.jpg" alt="Snow by day"><br><em>Snow by day (World tab)</em></td>
   </tr>
   <tr>
-    <td align="center" colspan="2"><img src="docs/images/snow-tracks.jpg" alt="Tyre tracks in the snow" width="50%"><br><em>Tyre tracks in the snow (World tab)</em></td>
+    <td align="center" width="50%"><img src="docs/images/snow-tracks.jpg" alt="Tyre tracks in the snow"><br><em>Tyre tracks in the snow (World tab)</em></td>
+    <td align="center" width="50%"><img src="docs/images/snow-horizon.jpg" alt="Snow with the sun on the horizon"><br><em>Snow with the sun on the horizon (World tab)</em></td>
   </tr>
 </table>
 
@@ -32,7 +33,7 @@ A single-player GTA VI trainer for Windows x64. This is a fork of [oakboat/gta6m
 4. In the game, press **Insert** or **Home** to open the menu. Press **Esc** or click **X** to close it.
 5. To remove the trainer without closing the game, click **Unload DLL** or just close `gta6trainer.exe`. Closing the loader unloads the trainer from every game it injected.
 
-Inject into the game itself, not into its launcher. While the menu is open, the game stops reading your keyboard and mouse. Tequila's experimental native mode works too, except for **Snow**.
+Inject into the game itself, not into its launcher. While the menu is open, the game stops reading your keyboard and mouse. Tequila's experimental native mode works too.
 
 ## Antivirus warnings
 

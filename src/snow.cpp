@@ -102,10 +102,8 @@ bool remove_hooks() noexcept {
 
 } // namespace
 
-bool supported() noexcept { return !native_invoker::native_build(); }
-
 bool available() noexcept {
-    return native_invoker::ready() && supported() && native_invoker::find_handler(kGetFinalRenderedCamCoord) &&
+    return native_invoker::ready() && native_invoker::find_handler(kGetFinalRenderedCamCoord) &&
         native_invoker::find_handler(kGetFinalRenderedCamRot) &&
         native_invoker::find_handler(kGetFinalRenderedCamFov) &&
         native_invoker::find_handler(kGetFinalRenderedCamNearClip) && GetModuleHandleW(L"d3d12.dll");
@@ -185,7 +183,8 @@ bool sync() noexcept {
     if (!wanted && !snow_render::installed()) return true;
     if (wanted && !snow_render::installed()) {
         if (g_install_failed || !native_invoker::ready()) return true;
-        if (!snow_render::install([](const std::string& line) { gta6master_log::write(line); })) {
+        if (!snow_render::install([](const std::string& line) { gta6master_log::write(line); },
+                native_invoker::native_build())) {
             g_install_failed = true;
             g_enabled.store(false, std::memory_order_release);
             return false;

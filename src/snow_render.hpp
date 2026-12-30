@@ -17,6 +17,10 @@
 // submission right after each: A lays the snow on the G-buffer, so the game's own lighting, shadows and
 // reflections fall on the snow, B adds the haze, and C draws the falling flakes, which the upscaler
 // would smear (B draws them when no upscaled picture is found). No game state is touched.
+//
+// Tequila's native mode records the same frame differently: a texture rests in a common layout between
+// its uses and is left in others from one list to the next, so there the layouts of these textures are
+// followed from list to list, and the points go by which passes are over.
 namespace snow_render {
 
 struct Camera {
@@ -32,8 +36,9 @@ struct Camera {
 
 using Log = void (*)(const std::string&);
 
-// One thread owns install, update and remove. MinHook must be initialized.
-bool install(Log log) noexcept;
+// One thread owns install, update and remove. MinHook must be initialized. native: the game runs in
+// Tequila's native mode.
+bool install(Log log, bool native) noexcept;
 [[nodiscard]] bool installed() noexcept;
 // Has the pipelines built once the game's device is known, on a thread of their own. Does not wait for
 // them: call it again and again. False when that failed.

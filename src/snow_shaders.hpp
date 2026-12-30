@@ -52,11 +52,19 @@ float3 encode_normal(float3 n) {
     uint p = q.x | q.y << 12;
     return float3(p & 0xff, p >> 8 & 0xff, p >> 16) / 255.0;
 }
+// Whole numbers: thousands of metres from the middle of the map a sine is not exact enough, and two cells
+// would not agree about the corner they share. The snow then breaks off there, in long dark lines.
+float corner_hash(int2 i) {
+    uint n = (uint)i.x * 1597334677u ^ (uint)i.y * 3812015801u;
+    n = (n ^ n >> 15) * 2246822519u;
+    n = (n ^ n >> 13) * 3266489917u;
+    return ((n ^ n >> 16) & 0xffffffu) / 16777216.0;
+}
 float noise(float2 p) {
-    float2 i = floor(p), f = frac(p);
+    int2 i = (int2)floor(p);
+    float2 f = frac(p);
     f = f * f * (3.0 - 2.0 * f);
-    float4 h = frac(sin(float4(dot(i, float2(12.9898, 78.233)), dot(i + float2(1, 0), float2(12.9898, 78.233)),
-        dot(i + float2(0, 1), float2(12.9898, 78.233)), dot(i + 1.0, float2(12.9898, 78.233)))) * 43758.5453);
+    float4 h = float4(corner_hash(i), corner_hash(i + int2(1, 0)), corner_hash(i + int2(0, 1)), corner_hash(i + int2(1, 1)));
     return lerp(lerp(h.x, h.y, f.x), lerp(h.z, h.w, f.x), f.y);
 }
 // Where the wind left more snow, 0 to 1.
@@ -107,8 +115,16 @@ float3 lie(float2 pixel, float3 world, float z, float step) {
     g /= max(length(g), 1e-12);
     return dot(g, cam - world) < 0 ? -g : g;
 }
-uint material_at(int3 texel) { return (uint)round(t_albedo.Load(texel).a * 255.0); }
 static const uint CLOTH = 7;  // clothes, but also cushions, awnings and the soft top of a car
+// Thin cloth (a tank top, a jacket) has the number of leaves and denim has 18. Plants have a full ambient
+// alpha, what people wear never does.
+uint material_at(int3 texel) {
+    uint material = (uint)round(t_albedo.Load(texel).a * 255.0);
+    if (material == 5 || material == 18) {
+        if (t_ambient.Load(texel).a < 0.5) material = CLOTH;
+    }
+    return material;
+}
 bool person(uint material) { return material == 6 || material == CLOTH || material == 29; }
 // Moss and weeds painted on a street: everything around lies in the same plane, and part of it is street.
 bool painted(float2 pixel, float3 world, float3 n, float z) {
@@ -252,7 +268,7 @@ GroundOut ground_ps(float4 pos : SV_Position) {
     float depth = t_depth.Load(at);
     if (depth <= 0) discard;
     float4 albedo = t_albedo.Load(at);
-    uint material = (uint)round(albedo.a * 255.0);
+    uint material = material_at(at);
     float z = near_plane / depth;
     float3 world = world_at(pos.xy, z);
     float3 back = normalize(cam - world);

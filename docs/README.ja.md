@@ -20,7 +20,8 @@ Windows x64 向けの GTA VI シングルプレイヤー用トレーナーです
     <td align="center" width="50%"><img src="images/snow-day.jpg" alt="昼の雪"><br><em>昼の雪（ワールドタブ）</em></td>
   </tr>
   <tr>
-    <td align="center" colspan="2"><img src="images/snow-tracks.jpg" alt="雪に残るタイヤ跡" width="50%"><br><em>雪に残るタイヤ跡（ワールドタブ）</em></td>
+    <td align="center" width="50%"><img src="images/snow-tracks.jpg" alt="雪に残るタイヤ跡"><br><em>雪に残るタイヤ跡（ワールドタブ）</em></td>
+    <td align="center" width="50%"><img src="images/snow-horizon.jpg" alt="低い太陽と雪"><br><em>低い太陽と雪（ワールドタブ）</em></td>
   </tr>
 </table>
 
@@ -32,7 +33,7 @@ Windows x64 向けの GTA VI シングルプレイヤー用トレーナーです
 4. ゲーム内で **Insert** または **Home** を押すとメニューが開きます。**Esc** を押すか **X** をクリックすると閉じます。
 5. ゲームを終了せずにトレーナーを外すには、**DLLをアンロード** をクリックするか、`gta6trainer.exe` を閉じます。ローダーを閉じると、注入したすべてのゲームからトレーナーがアンロードされます。
 
-注入先はランチャーではなく、ゲーム本体です。メニューを開いている間、ゲームはキーボードとマウスの入力を受け取りません。Tequila の実験的なネイティブモードにも対応していますが、**雪** は使えません。
+注入先はランチャーではなく、ゲーム本体です。メニューを開いている間、ゲームはキーボードとマウスの入力を受け取りません。Tequila の実験的なネイティブモードにも対応しています。
 
 ## ウイルス対策ソフトの警告
 

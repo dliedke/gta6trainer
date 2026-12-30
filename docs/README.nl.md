@@ -20,7 +20,8 @@ Een singleplayer-trainer voor GTA VI op Windows x64. Dit is een fork van [oakboa
     <td align="center" width="50%"><img src="images/snow-day.jpg" alt="Sneeuw overdag"><br><em>Sneeuw overdag (tabblad Wereld)</em></td>
   </tr>
   <tr>
-    <td align="center" colspan="2"><img src="images/snow-tracks.jpg" alt="Bandensporen in de sneeuw" width="50%"><br><em>Bandensporen in de sneeuw (tabblad Wereld)</em></td>
+    <td align="center" width="50%"><img src="images/snow-tracks.jpg" alt="Bandensporen in de sneeuw"><br><em>Bandensporen in de sneeuw (tabblad Wereld)</em></td>
+    <td align="center" width="50%"><img src="images/snow-horizon.jpg" alt="Sneeuw bij laagstaande zon"><br><em>Sneeuw bij laagstaande zon (tabblad Wereld)</em></td>
   </tr>
 </table>
 
@@ -32,7 +33,7 @@ Een singleplayer-trainer voor GTA VI op Windows x64. Dit is een fork van [oakboa
 4. Druk in het spel op **Insert** of **Home** om het menu te openen. Druk op **Esc** of klik op **X** om het te sluiten.
 5. Om de trainer te verwijderen zonder het spel te sluiten, klik je op **DLL ontladen** of sluit je gewoon `gta6trainer.exe`. Bij het sluiten ontlaadt de loader de trainer uit alle spellen waarin hij is geïnjecteerd.
 
-Injecteer in het spel zelf, niet in de launcher. Zolang het menu open is, leest het spel je toetsenbord en muis niet. De experimentele native modus van Tequila werkt ook, behalve **Sneeuw**.
+Injecteer in het spel zelf, niet in de launcher. Zolang het menu open is, leest het spel je toetsenbord en muis niet. De experimentele native modus van Tequila werkt ook.
 
 ## Waarschuwingen van de virusscanner
 

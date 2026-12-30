@@ -20,7 +20,8 @@ Un trainer per la modalità giocatore singolo di GTA VI su Windows x64. È un fo
     <td align="center" width="50%"><img src="images/snow-day.jpg" alt="Neve di giorno"><br><em>Neve di giorno (scheda Mondo)</em></td>
   </tr>
   <tr>
-    <td align="center" colspan="2"><img src="images/snow-tracks.jpg" alt="Tracce di pneumatici nella neve" width="50%"><br><em>Tracce di pneumatici nella neve (scheda Mondo)</em></td>
+    <td align="center" width="50%"><img src="images/snow-tracks.jpg" alt="Tracce di pneumatici nella neve"><br><em>Tracce di pneumatici nella neve (scheda Mondo)</em></td>
+    <td align="center" width="50%"><img src="images/snow-horizon.jpg" alt="Neve con il sole all'orizzonte"><br><em>Neve con il sole all'orizzonte (scheda Mondo)</em></td>
   </tr>
 </table>
 
@@ -32,7 +33,7 @@ Un trainer per la modalità giocatore singolo di GTA VI su Windows x64. È un fo
 4. Nel gioco, premi **Ins** (Insert) o **Home** per aprire il menu. Premi **Esc** o fai clic su **X** per chiuderlo.
 5. Per rimuovere il trainer senza chiudere il gioco, fai clic su **Scarica DLL** o chiudi semplicemente `gta6trainer.exe`. Chiudendo il loader, il trainer viene scaricato da tutti i giochi in cui era stato iniettato.
 
-Inietta nel gioco, non nel suo launcher. Mentre il menu è aperto, il gioco non legge tastiera e mouse. Funziona anche la modalità nativa sperimentale di Tequila, tranne la **Neve**.
+Inietta nel gioco, non nel suo launcher. Mentre il menu è aperto, il gioco non legge tastiera e mouse. Funziona anche la modalità nativa sperimentale di Tequila.
 
 ## Avvisi dell'antivirus
 

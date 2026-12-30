@@ -20,7 +20,8 @@
     <td align="center" width="50%"><img src="images/snow-day.jpg" alt="白天下雪"><br><em>白天下雪（世界页）</em></td>
   </tr>
   <tr>
-    <td align="center" colspan="2"><img src="images/snow-tracks.jpg" alt="雪地上的轮胎印" width="50%"><br><em>雪地上的轮胎印（世界页）</em></td>
+    <td align="center" width="50%"><img src="images/snow-tracks.jpg" alt="雪地上的轮胎印"><br><em>雪地上的轮胎印（世界页）</em></td>
+    <td align="center" width="50%"><img src="images/snow-horizon.jpg" alt="太阳低垂时下雪"><br><em>太阳低垂时下雪（世界页）</em></td>
   </tr>
 </table>
 
@@ -32,7 +33,7 @@
 4. 在游戏中按 **Insert** 或 **Home** 打开菜单，按 **Esc** 或点 **X** 关闭。
 5. 不关闭游戏而移除修改器：点 **卸载 DLL**，或直接关闭 `gta6trainer.exe`。关闭加载器会从它注入过的所有游戏中卸载修改器。
 
-请注入游戏本身，不要注入启动器。菜单打开时，游戏不会读取键盘和鼠标输入。也支持 Tequila 的实验性原生模式，但该模式下无法使用**下雪**。
+请注入游戏本身，不要注入启动器。菜单打开时，游戏不会读取键盘和鼠标输入。也支持 Tequila 的实验性原生模式。
 
 发行包附带的 [使用说明](../使用说明.txt) 包含更详细的操作步骤和常见问题。
 

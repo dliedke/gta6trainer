@@ -20,7 +20,8 @@ Un trainer para el modo de un jugador de GTA VI en Windows x64. Es un fork de [o
     <td align="center" width="50%"><img src="images/snow-day.jpg" alt="Nieve de día"><br><em>Nieve de día (pestaña Mundo)</em></td>
   </tr>
   <tr>
-    <td align="center" colspan="2"><img src="images/snow-tracks.jpg" alt="Marcas de neumáticos en la nieve" width="50%"><br><em>Marcas de neumáticos en la nieve (pestaña Mundo)</em></td>
+    <td align="center" width="50%"><img src="images/snow-tracks.jpg" alt="Marcas de neumáticos en la nieve"><br><em>Marcas de neumáticos en la nieve (pestaña Mundo)</em></td>
+    <td align="center" width="50%"><img src="images/snow-horizon.jpg" alt="Nieve con el sol en el horizonte"><br><em>Nieve con el sol en el horizonte (pestaña Mundo)</em></td>
   </tr>
 </table>
 
@@ -32,7 +33,7 @@ Un trainer para el modo de un jugador de GTA VI en Windows x64. Es un fork de [o
 4. En el juego, pulsa **Insert** o **Inicio** (Home) para abrir el menú. Pulsa **Esc** o haz clic en **X** para cerrarlo.
 5. Para quitar el trainer sin cerrar el juego, haz clic en **Descargar DLL** o simplemente cierra `gta6trainer.exe`. Al cerrar el loader, el trainer se descarga de todos los juegos en los que se inyectó.
 
-Inyecta en el juego, no en su launcher. Mientras el menú está abierto, el juego deja de leer el teclado y el ratón. El modo nativo experimental de Tequila también funciona, excepto la **Nieve**.
+Inyecta en el juego, no en su launcher. Mientras el menú está abierto, el juego deja de leer el teclado y el ratón. El modo nativo experimental de Tequila también funciona.
 
 ## Avisos del antivirus
 

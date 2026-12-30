@@ -2425,13 +2425,6 @@ private:
             option_checkbox(option);
         section(text(Text::SnowSection));
         option_checkbox(Option::Snow);
-        const bool snow_supported = snow::supported();
-        if (!snow_supported) {
-            ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.95f, 0.55f, 0.30f, 1.0f));
-            ImGui::TextWrapped("%s", text(Text::SnowNativeBuild));
-            ImGui::PopStyleColor();
-        }
-        ImGui::BeginDisabled(!snow_supported);
         ImGui::SetNextItemWidth(220.0f * dpi_scale_);
         if (ImGui::SliderFloat(text(Text::SnowFalling), &snow_falling_, 10.0f, 100.0f, "%.0f%%", ImGuiSliderFlags_AlwaysClamp))
             snow::set_falling(snow_falling_ / 100.0f);
@@ -2442,8 +2435,7 @@ private:
             snow::set_ground(snow_ground_ / 100.0f);
         if (ImGui::IsItemDeactivatedAfterEdit())
             save_preference(L"SnowGround", static_cast<DWORD>(std::lround(snow_ground_)));
-        ImGui::EndDisabled();
-        if (snow_supported) ImGui::TextWrapped("%s", text(Text::SnowHelp));
+        ImGui::TextWrapped("%s", text(Text::SnowHelp));
         section(text(Text::WorldWeatherSection));
         if (state && !state->weather_types.empty()) {
             if (weather_menu_source_ != state->weather_types) {
@@ -4925,7 +4917,7 @@ DWORD run_session(HINSTANCE instance) {
     gta6master_log::install_exception_reporter();
     lua_scripts::initialize();
     if (!host_input::install(menu.window()))
-        gta6master_log::write("Host foreground filter unavailable; the runner may keep reading input while the menu is focused.");
+        gta6master_log::write("Host input filter unavailable; the runner may keep reading input while the menu is focused.");
     report(Startup::Ready);
     // The loader can auto-inject before the game image is ready, so keep retrying for a while.
     std::atomic<bool> runtime_stop{};

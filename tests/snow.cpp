@@ -1,5 +1,6 @@
 // Draws a small scene the way the game does (a 6-target pass, lists that hold only barriers,
 // lighting, upscaling to twice the size) with the snow hooks installed, and checks what the snow changed.
+// Then the same with the frame of Tequila's native mode.
 //   snow [picture.bmp] [width height] [seconds]
 #include "../src/snow_render.hpp"
 
@@ -15,6 +16,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <string>
+#include <utility>
 #include <vector>
 
 using Microsoft::WRL::ComPtr;
@@ -93,7 +95,8 @@ Out gbuffer_ps(float4 pos : SV_Position) {
     bool cloth = abs(id - 4) < 0.5 || abs(id - 6) < 0.5 || abs(id - 9) < 0.5;
     if (yard > 0) c = id < 0.5 ? 0.12 : abs(id - 6) < 0.5 ? float3(0.03, 0.05, 0.12) :
         abs(id - 9) < 0.5 ? float3(0.05, 0.2, 0.25) : 0.05;
-    Out o; o.a = float4(c, cloth ? 7 / 255.0 : 0); o.b = float4(id > 2.5 && id < 3.5 ? 0.8 : 0.3, pack(n)); o.c = float4(0.2, 0.2, 0.2, 1);
+    // The trousers have the number of leaves, as thin cloth does in the game.
+    Out o; o.a = float4(c, cloth ? (abs(id - 6) < 0.5 ? 5 : 7) / 255.0 : 0); o.b = float4(id > 2.5 && id < 3.5 ? 0.8 : 0.3, pack(n)); o.c = float4(0.2, 0.2, 0.2, 1);
     o.d = yard > 0 ? 0.1 : 1; o.m = 0; o.e = 0; o.z = 0.1 / (t * d.y); return o;
 }
 float4 light_ps(float4 pos : SV_Position) : SV_Target {
@@ -120,7 +123,12 @@ int g_line{};
 
 void print(const std::string& line) { std::printf("  %s\n", line.c_str()); }
 
+// How Tequila's native mode ends a frame.
+enum class End { barrier, old_barrier, compute_queue };
+
 struct Host {
+    bool native{};        // the frame of Tequila's native mode
+    End end{};
     UINT width{640}, height{360};  // of the scene; the picture has twice that
     bool upscale{true};
     bool compute_last{};  // the G-buffer's last pass is a compute shader
@@ -135,9 +143,15 @@ struct Host {
     ComPtr<ID3D12DescriptorHeap> rtv, dsv, srv;
     std::array<ComPtr<ID3D12Resource>, 10> textures;  // 0-5 G-buffer, 6 scene, 7 picture, 8 depth, 9 upscaled
     ComPtr<ID3D12Resource> readback;
+    // Native mode: the upscaler's queue, the one for the frame's end, and what they wait for.
+    ComPtr<ID3D12CommandQueue> compute_queue, end_queue;
+    ComPtr<ID3D12Fence> drawn, upscaled;
+    std::array<D3D12_BARRIER_LAYOUT, 10> layouts{};  // now; they start as COMMON, which is 0
     struct Frame {
         std::array<ComPtr<ID3D12CommandAllocator>, 7> allocators;
         std::array<ComPtr<ID3D12GraphicsCommandList7>, 7> lists;
+        ComPtr<ID3D12CommandAllocator> compute_allocator;
+        ComPtr<ID3D12GraphicsCommandList7> compute_list;
         UINT64 fence{};
     };
     std::array<Frame, 3> frames;
@@ -145,6 +159,7 @@ struct Host {
     UINT64 value{};
     UINT rtv_step{}, srv_step{};
     float cam[3]{0.0f, 0.0f, 1.7f};
+    float away[2]{};      // where the scene is on the map
 
     static constexpr DXGI_FORMAT kFormats[10]{DXGI_FORMAT_R8G8B8A8_TYPELESS, DXGI_FORMAT_R8G8B8A8_UNORM,
         DXGI_FORMAT_R8G8B8A8_UNORM, DXGI_FORMAT_R8G8B8A8_UNORM, DXGI_FORMAT_R16G16_FLOAT, DXGI_FORMAT_R8G8B8A8_UNORM,
@@ -165,12 +180,16 @@ struct Host {
             ComPtr<ID3D12Debug1> layer;
             if (SUCCEEDED(D3D12GetDebugInterface(IID_PPV_ARGS(&layer)))) {
                 layer->EnableDebugLayer();
+                std::setvbuf(stdout, nullptr, _IONBF, 0);
                 std::puts("debug layer on");
             } else std::puts("debug layer missing");
         }
         (void)warp;
         CHECK(D3D12CreateDevice(nullptr, D3D_FEATURE_LEVEL_12_0, IID_PPV_ARGS(&device)));
         device.As(&messages);
+        // The layer would end the test at the first message instead of listing it.
+        for (const auto severity : {D3D12_MESSAGE_SEVERITY_CORRUPTION, D3D12_MESSAGE_SEVERITY_ERROR, D3D12_MESSAGE_SEVERITY_WARNING})
+            if (messages) messages->SetBreakOnSeverity(severity, FALSE);
         D3D12_FEATURE_DATA_D3D12_OPTIONS12 options{};
         if (FAILED(device->CheckFeatureSupport(D3D12_FEATURE_D3D12_OPTIONS12, &options, sizeof(options))) ||
             !options.EnhancedBarriersSupported) {
@@ -197,6 +216,17 @@ struct Host {
                 D3D12_TEXTURE_LAYOUT_UNKNOWN, i == 8 ? D3D12_RESOURCE_FLAG_ALLOW_DEPTH_STENCIL :
                 i == 7 ? D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET :
                 D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET | D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS};
+            if (native && i == 0) {
+                // Its colour has a type and lists the one with sRGB as another it can be seen as.
+                ComPtr<ID3D12Device10> newer;
+                if (FAILED(device.As(&newer))) return false;
+                const D3D12_RESOURCE_DESC1 typed{t.Dimension, 0, t.Width, t.Height, 1, 1, DXGI_FORMAT_R8G8B8A8_UNORM, {1, 0},
+                    t.Layout, t.Flags, {}};
+                const DXGI_FORMAT also[]{DXGI_FORMAT_R8G8B8A8_UNORM_SRGB};
+                CHECK(newer->CreateCommittedResource3(&memory, D3D12_HEAP_FLAG_NONE, &typed, D3D12_BARRIER_LAYOUT_COMMON,
+                    nullptr, nullptr, 1, also, IID_PPV_ARGS(&textures[i])));
+                continue;
+            }
             CHECK(device->CreateCommittedResource(&memory, D3D12_HEAP_FLAG_NONE, &t, D3D12_RESOURCE_STATE_COMMON,
                 nullptr, IID_PPV_ARGS(&textures[i])));
         }
@@ -229,7 +259,26 @@ struct Host {
                 IID_PPV_ARGS(&frame.lists[i])));
             CHECK(frame.lists[i]->Close());
         }
+        if (!native) return pipelines();
+        CHECK(device->CreateCommandQueue(&desc, IID_PPV_ARGS(&end_queue)));
+        const D3D12_COMMAND_QUEUE_DESC compute{D3D12_COMMAND_LIST_TYPE_COMPUTE};
+        CHECK(device->CreateCommandQueue(&compute, IID_PPV_ARGS(&compute_queue)));
+        CHECK(device->CreateFence(0, D3D12_FENCE_FLAG_NONE, IID_PPV_ARGS(&drawn)));
+        CHECK(device->CreateFence(0, D3D12_FENCE_FLAG_NONE, IID_PPV_ARGS(&upscaled)));
+        for (auto& frame : frames) {
+            CHECK(device->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_COMPUTE, IID_PPV_ARGS(&frame.compute_allocator)));
+            CHECK(device->CreateCommandList(0, D3D12_COMMAND_LIST_TYPE_COMPUTE, frame.compute_allocator.Get(), nullptr,
+                IID_PPV_ARGS(&frame.compute_list)));
+            CHECK(frame.compute_list->Close());
+        }
+        for (int i = 0; i < 8; ++i) make_view(i);
         return pipelines();
+    }
+    void make_view(int i) {
+        D3D12_RENDER_TARGET_VIEW_DESC tv{};
+        tv.Format = view_format(i);
+        tv.ViewDimension = D3D12_RTV_DIMENSION_TEXTURE2D;
+        device->CreateRenderTargetView(textures[i].Get(), &tv, target(i));
     }
     UINT pitch() const { return (width * 2 * 4 + 255) & ~255u; }
 
@@ -333,6 +382,123 @@ struct Host {
         }
         return true;
     }
+    void draw_gbuffer(ID3D12GraphicsCommandList7* list, D3D12_CPU_DESCRIPTOR_HANDLE (&handles)[6]) {
+        const auto depth_view = dsv->GetCPUDescriptorHandleForHeapStart();
+        for (int i = 0; i < 6; ++i) handles[i] = target(i);
+        const float black[4]{};
+        for (const auto& handle : handles) list->ClearRenderTargetView(handle, black, 0, nullptr);
+        list->ClearDepthStencilView(depth_view, D3D12_CLEAR_FLAG_DEPTH | D3D12_CLEAR_FLAG_STENCIL, 0, 0, 0, nullptr);
+        list->OMSetRenderTargets(6, handles, FALSE, &depth_view);
+        draw(list, gbuffer.Get());
+    }
+    void run_upscaler(ID3D12GraphicsCommandList7* list) {
+        ID3D12DescriptorHeap* heaps[]{srv.Get()};
+        list->SetDescriptorHeaps(1, heaps);
+        list->SetComputeRootSignature(root.Get());
+        list->SetComputeRootDescriptorTable(1, srv->GetGPUDescriptorHandleForHeapStart());
+        list->SetPipelineState(upscaler.Get());
+        list->Dispatch((width * 2 + 7) / 8, (height * 2 + 7) / 8, 1);
+    }
+    void copy_picture(ID3D12GraphicsCommandList7* list) {
+        D3D12_TEXTURE_COPY_LOCATION to{readback.Get(), D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT, {}};
+        to.PlacedFootprint.Footprint = {DXGI_FORMAT_R8G8B8A8_UNORM, width * 2, height * 2, 1, pitch()};
+        const D3D12_TEXTURE_COPY_LOCATION from{textures[7].Get(), D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX, {}};
+        list->CopyTextureRegion(&to, 0, 0, 0, &from, nullptr);
+    }
+    D3D12_TEXTURE_BARRIER to(int i, D3D12_BARRIER_LAYOUT after) {
+        const auto before = std::exchange(layouts[i], after);
+        return change(i, before, after);
+    }
+    // As Tequila's native renderer does it: textures rest in one of two layouts that shaders can read, all targets
+    // of a pass change in one call, and what one list left as it was the next one turns back.
+    bool native_frame(Frame& f, bool one_submission) {
+        constexpr auto common = D3D12_BARRIER_LAYOUT_COMMON, home = D3D12_BARRIER_LAYOUT_DIRECT_QUEUE_COMMON,
+            rt = D3D12_BARRIER_LAYOUT_RENDER_TARGET, uav = D3D12_BARRIER_LAYOUT_UNORDERED_ACCESS,
+            dw = D3D12_BARRIER_LAYOUT_DEPTH_STENCIL_WRITE;
+        const auto depth_view = dsv->GetCPUDescriptorHandleForHeapStart();
+        const bool apart = end == End::compute_queue;
+        D3D12_CPU_DESCRIPTOR_HANDLE handles[6];
+        auto* list = f.lists[0].Get();
+        barriers(list, {to(0, rt), to(1, rt), to(2, rt), to(3, rt), to(4, rt), to(5, rt), to(8, dw)});
+        draw_gbuffer(list, handles);
+        // Home before the G-buffer is complete; more is drawn into it after that.
+        barriers(list, {to(0, common), to(4, home)});
+        barriers(list, {to(0, rt), to(4, rt)});
+        barriers(list, {to(0, common), to(1, uav), to(2, home), to(3, common), to(4, home), to(5, common)});
+        // A: after the pass that only adds motion. Here it ends in another list than it began in.
+        list = f.lists[1].Get();
+        barriers(list, {to(4, rt)});
+        list->OMSetRenderTargets(1, &handles[4], FALSE, &depth_view);
+        barriers(f.lists[2].Get(), {to(4, home)});
+        list = f.lists[3].Get();
+        barriers(list, {to(1, home), to(8, common), to(6, rt), to(4, rt)});
+        handles[0] = target(6);
+        list->OMSetRenderTargets(1, handles, FALSE, nullptr);
+        draw(list, light.Get());
+        // B: the picture comes home together with the motion.
+        barriers(list, {to(4, home), to(6, common)});
+        // C, or on a queue of its own.
+        list = apart ? f.compute_list.Get() : f.lists[4].Get();
+        if (apart) {
+            CHECK(f.compute_allocator->Reset());
+            CHECK(list->Reset(f.compute_allocator.Get(), nullptr));
+        }
+        if (end == End::old_barrier) {
+            D3D12_RESOURCE_BARRIER old{};
+            old.Transition = {textures[9].Get(), D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES, D3D12_RESOURCE_STATE_COMMON,
+                D3D12_RESOURCE_STATE_UNORDERED_ACCESS};
+            list->ResourceBarrier(1, &old);
+            run_upscaler(list);
+            std::swap(old.Transition.StateBefore, old.Transition.StateAfter);
+            list->ResourceBarrier(1, &old);
+        } else {
+            barriers(list, {to(9, uav)});
+            run_upscaler(list);
+            barriers(list, {to(9, common)});
+        }
+        list = f.lists[5].Get();
+        barriers(list, {to(8, dw)});
+        list->ClearDepthStencilView(depth_view, D3D12_CLEAR_FLAG_DEPTH, 1, 0, 0, nullptr);
+        barriers(list, {to(8, common)});
+        list = f.lists[6].Get();
+        barriers(list, {to(7, rt)});
+        handles[0] = target(7);
+        list->OMSetRenderTargets(1, handles, FALSE, nullptr);
+        draw(list, view.Get(), 2);
+        barriers(list, {to(7, common)});
+        copy_picture(list);
+        ID3D12CommandList* lists[7];
+        for (int i = 0; i < 7; ++i) {
+            CHECK(f.lists[i]->Close());
+            lists[i] = f.lists[i].Get();
+        }
+        // The textures are the same in every frame, so the next one waits for the end of this one.
+        CHECK(queue->Wait(fence.Get(), value));
+        f.fence = ++value;
+        if (one_submission) queue->ExecuteCommandLists(4, lists);
+        else {
+            queue->ExecuteCommandLists(2, lists);
+            queue->ExecuteCommandLists(2, lists + 2);
+        }
+        if (!apart) {
+            queue->ExecuteCommandLists(3, lists + 4);
+            CHECK(queue->Signal(fence.Get(), value));
+            return true;
+        }
+        CHECK(queue->Signal(drawn.Get(), value * 2));
+        queue->ExecuteCommandLists(1, lists + 5);
+        CHECK(queue->Signal(drawn.Get(), value * 2 + 1));
+        CHECK(f.compute_list->Close());
+        ID3D12CommandList* const upscaling[]{f.compute_list.Get()};
+        CHECK(compute_queue->Wait(drawn.Get(), value * 2));
+        compute_queue->ExecuteCommandLists(1, upscaling);
+        CHECK(compute_queue->Signal(upscaled.Get(), value));
+        CHECK(end_queue->Wait(upscaled.Get(), value));
+        end_queue->ExecuteCommandLists(1, lists + 6);
+        CHECK(end_queue->Wait(drawn.Get(), value * 2 + 1));
+        CHECK(end_queue->Signal(fence.Get(), value));
+        return true;
+    }
     bool frame(bool one_submission) {
         auto& f = frames[value % frames.size()];
         if (!finish(f.fence)) return false;
@@ -342,12 +508,8 @@ struct Host {
             CHECK(f.allocators[i]->Reset());
             CHECK(f.lists[i]->Reset(f.allocators[i].Get(), nullptr));
         }
-        for (int i = 0; views && i < 8; ++i) {
-            D3D12_RENDER_TARGET_VIEW_DESC tv{};
-            tv.Format = view_format(i);
-            tv.ViewDimension = D3D12_RTV_DIMENSION_TEXTURE2D;
-            device->CreateRenderTargetView(textures[i].Get(), &tv, target(i));
-        }
+        if (native) return native_frame(f, one_submission);
+        for (int i = 0; views && i < 8; ++i) make_view(i);
         auto* list = f.lists[0].Get();
         std::vector<D3D12_TEXTURE_BARRIER> all;
         for (int i = 0; i < 6; ++i) all.push_back(change(i, none, rt));
@@ -355,12 +517,7 @@ struct Host {
         barriers(list, all);
         const auto depth_view = dsv->GetCPUDescriptorHandleForHeapStart();
         D3D12_CPU_DESCRIPTOR_HANDLE handles[6];
-        for (int i = 0; i < 6; ++i) handles[i] = target(i);
-        const float black[4]{};
-        for (const auto& handle : handles) list->ClearRenderTargetView(handle, black, 0, nullptr);
-        list->ClearDepthStencilView(depth_view, D3D12_CLEAR_FLAG_DEPTH | D3D12_CLEAR_FLAG_STENCIL, 0, 0, 0, nullptr);
-        list->OMSetRenderTargets(6, handles, FALSE, &depth_view);
-        draw(list, gbuffer.Get());
+        draw_gbuffer(list, handles);
         // A, as the game does it: colour, target 3 and the depth; targets 1 and 2 later. What is in
         // view decides whether its last pass draws or is a compute shader.
         constexpr auto uav = D3D12_BARRIER_LAYOUT_UNORDERED_ACCESS;
@@ -385,12 +542,7 @@ struct Host {
         if (upscale) {
             list = f.lists[4].Get();
             barriers(list, {change(9, none, uav)});
-            ID3D12DescriptorHeap* heaps[]{srv.Get()};
-            list->SetDescriptorHeaps(1, heaps);
-            list->SetComputeRootSignature(root.Get());
-            list->SetComputeRootDescriptorTable(1, srv->GetGPUDescriptorHandleForHeapStart());
-            list->SetPipelineState(upscaler.Get());
-            list->Dispatch((width * 2 + 7) / 8, (height * 2 + 7) / 8, 1);
+            run_upscaler(list);
             barriers(list, {change(9, uav, read)});
         }
         // The depth is written again before the picture is finished.
@@ -402,10 +554,7 @@ struct Host {
         list->OMSetRenderTargets(1, handles, FALSE, nullptr);
         draw(list, view.Get(), 2);
         barriers(list, {change(7, rt, read)});
-        D3D12_TEXTURE_COPY_LOCATION to{readback.Get(), D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT, {}};
-        to.PlacedFootprint.Footprint = {DXGI_FORMAT_R8G8B8A8_UNORM, width * 2, height * 2, 1, pitch()};
-        D3D12_TEXTURE_COPY_LOCATION from{textures[7].Get(), D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX, {}};
-        list->CopyTextureRegion(&to, 0, 0, 0, &from, nullptr);
+        copy_picture(list);
         ID3D12CommandList* lists[7];
         for (int i = 0; i < 7; ++i) {
             CHECK(f.lists[i]->Close());
@@ -505,11 +654,11 @@ const char* yard_fault(const Host& host, const std::vector<std::uint8_t>& bare, 
         if (!right) fault = place.white ? "bare ground in the snow" : "snow on somebody or on what they carry";
     }
     // The darkest part of a strip across the mark, against the same place without it: its walls and
-    // its bottom differ.
+    // its bottom differ. The mark is as high as the snow is there.
     const auto darkest = [&](double x, double half, double y) {
         double least = 10;
-        for (double at = x - half; at <= x + half; at += 0.01)
-            least = std::min(least, spot(host, marked, at, y, 0.02) / spot(host, snowy, at, y, 0.02));
+        for (double at = x - half; at <= x + half; at += 0.01) for (double z = 0.02; z < 0.18; z += 0.03)
+            least = std::min(least, spot(host, marked, at, y, z) / spot(host, snowy, at, y, z));
         return least;
     };
     const double foot = darkest(-0.3, 0.08, 3.78), tyre = darkest(0.55, 0.14, 3.5), beside = darkest(0.1, 0.1, 3.8);
@@ -517,6 +666,23 @@ const char* yard_fault(const Host& host, const std::vector<std::uint8_t>& bare, 
     if (foot > 0.9 || tyre > 0.9) fault = "no tracks in the snow";
     if (std::abs(beside - 1.0) > 0.03) fault = "tracks where nobody went";
     return fault;
+}
+
+// Lines where the snow breaks off: how much of the open ground, left and right of the things in the yard, is
+// darker than what lies on both sides of it.
+double breaks(const Host& host, const std::vector<std::uint8_t>& image) {
+    const UINT width = host.width * 2, height = host.height * 2;
+    constexpr UINT apart = 8;
+    std::size_t count{}, dark{};
+    for (UINT y = apart; y < height * 42 / 100; ++y) for (UINT x = apart; x < width - apart; ++x) {
+        if (x > width * 24 / 100 && x < width * 78 / 100) continue;
+        const auto at = [&](int right, int up) { return image[(std::size_t(y + up) * width + x + right) * 3 + 1]; };
+        constexpr int far_off = apart;
+        const int across = std::min(at(-far_off, 0), at(far_off, 0)), along = std::min(at(0, -far_off), at(0, far_off));
+        ++count;
+        dark += at(0, 0) < std::max(across, along) * 0.975;
+    }
+    return double(dark) / count;
 }
 
 // How orange the street is, 0 to 1.
@@ -576,9 +742,53 @@ bool save(const Host& host, const std::vector<std::uint8_t>& image, const char* 
     return true;
 }
 
+snow_render::Camera camera_of(const Host& host) {
+    return {{host.cam[0] + host.away[0], host.cam[1] + host.away[1], host.cam[2]}, {1, 0, 0}, {0, 0, 1}, {0, 1, 0},
+        host.tan_y(), 0.1f, 1.0f, 0.0f};
+}
+
 int fail(const char* what) {
     std::printf("FAILED: %s (line %d)\n", what, g_line);
     return 1;
+}
+
+// Tequila's native mode, with every end a frame can have there.
+int check_native(bool debug) {
+    Host host;
+    host.native = true;
+    if (!host.create(false, false)) return fail("native test scene");
+    std::vector<std::uint8_t> plain, snowy, after;
+    if (debug) host.complaints();
+    constexpr const char* names[]{"on the same queue", "with the older barriers", "on a compute queue"};
+    for (const auto end : {End::barrier, End::old_barrier, End::compute_queue}) {
+        host.end = end;
+        for (int i = 0; i < 4; ++i) if (!host.frame(true)) return fail("plain native frame");
+        if (!host.pixels(plain)) return fail("plain native picture");
+        if (!snow_render::install(print, true)) return fail("install in native mode");
+        snow_render::set_camera(camera_of(host));
+        snow_render::set_amounts(1.0f, 1.0f);
+        auto start = GetTickCount64();
+        for (int frames{}; GetTickCount64() - start < 1500; ++frames) {
+            if (!snow_render::update()) return fail("pipelines in native mode");
+            if (frames < 3 || !snow_render::prepared()) start = GetTickCount64();
+            if (!host.frame(frames % 2 == 0)) return fail("native snow frame");
+        }
+        if (!host.pixels(snowy)) return fail("native snow picture");
+        if (snow_render::melted()) return fail("the snow never drew in native mode");
+        if (!snow_render::remove()) return fail("remove in native mode");
+        for (int i = 0; i < 4; ++i) if (!host.frame(true)) return fail("native frame after the snow");
+        if (!host.pixels(after)) return fail("last native picture");
+        const double before = brightness(host, plain, 0.35, 0.85, 0.6, 1.0), white = brightness(host, snowy, 0.35, 0.85, 0.6, 1.0);
+        const double none = flakes(host, plain), some = flakes(host, snowy);
+        std::printf("native mode, upscaled %s: street %.1f plain, %.1f with snow; flakes %.4f plain, %.4f with snow\n",
+            names[int(end)], before, white, none, some);
+        if (white < before + 15.0) return fail("the ground did not turn white in native mode");
+        if (some < none * 1.5) return fail("no falling snow in native mode");
+        if (after != plain) return fail("the picture did not go back to normal in native mode");
+        if (host.device->GetDeviceRemovedReason() != S_OK) return fail("device removed in native mode");
+        if (debug && host.complaints()) return fail("debug layer messages in native mode");
+    }
+    return 0;
 }
 
 } // namespace
@@ -617,7 +827,7 @@ int main(int argc, char** argv) {
         longest = std::max(longest, GetTickCount64() - from);
         return good;
     };
-    if (!snow_render::install(print)) return fail("install");
+    if (!snow_render::install(print, false)) return fail("install");
     for (int i = 0; i < 4; ++i) if (!host.frame(true) || !update()) return fail("frame before the snow");
     if (snow_render::prepared() || snow_render::melted()) return fail("the preparation did not run on its own");
     if (!snow_render::remove() || snow_render::installed()) return fail("remove while preparing");
@@ -627,10 +837,8 @@ int main(int argc, char** argv) {
         host.compute_last = round == 2;
         host.views = round != 2;
         host.lamp = round == 3;
-        if (!snow_render::install(print)) return fail("install");
-        snow_render::Camera camera{{host.cam[0], host.cam[1], host.cam[2]}, {1, 0, 0}, {0, 0, 1}, {0, 1, 0},
-            host.tan_y(), 0.1f, 1.0f, 0.0f};
-        snow_render::set_camera(camera);
+        if (!snow_render::install(print, false)) return fail("install");
+        snow_render::set_camera(camera_of(host));
         snow_render::set_amounts(1.0f, 1.0f);
         auto start = GetTickCount64();
         int frames{};
@@ -655,10 +863,15 @@ int main(int argc, char** argv) {
                 return host.pixels(picture);
             };
             snow_render::set_amounts(0.0f, 1.0f);
+            // Where most of the game's streets are: far from the middle of its map.
+            host.away[0] = -2310.0f;
+            host.away[1] = 1455.0f;
+            snow_render::set_camera(camera_of(host));
             if (!show(snowy_yard)) return fail("yard");
+            const float x = host.away[0], y = host.away[1];
             const snow_tracks::Mark marks[]{
-                {{-0.3f, 3.6f, 0.0f}, 0.05f, {-0.3f, 3.78f, 0.0f}, 1.0f, 0.0f, 0.0f, {}},
-                {{0.55f, 2.8f, 0.0f}, 0.11f, {0.55f, 5.8f, 0.0f}, 1.0f, 1.0f, 0.0f, {}},
+                {{x - 0.3f, y + 3.6f, 0.0f}, 0.05f, {x - 0.3f, y + 3.78f, 0.0f}, 1.0f, 0.0f, 0.0f, {}},
+                {{x + 0.55f, y + 2.8f, 0.0f}, 0.11f, {x + 0.55f, y + 5.8f, 0.0f}, 1.0f, 1.0f, 0.0f, {}},
             };
             snow_render::set_tracks(marks);
             if (!show(marked_yard)) return fail("yard with tracks");
@@ -673,6 +886,7 @@ int main(int argc, char** argv) {
     std::printf("longest update: %llu ms\n", longest);
     if (longest > 400) return fail("update() waited for the shaders");
     if (!host.pixels(after)) return fail("last picture");
+    if (const int fault = check_native(debug)) return fault;
     MH_Uninitialize();
     if (host.device->GetDeviceRemovedReason() != S_OK) return fail("device removed");
     if (debug && host.complaints()) return fail("debug layer messages");
@@ -699,6 +913,9 @@ int main(int argc, char** argv) {
     std::printf("flakes in the sky: %.4f plain, %.4f upscaled, %.4f not upscaled\n", none, upscaled, in_scene);
     if (upscaled < none * 1.5 || in_scene < none * 1.5 || flakes(host, computed) < none * 1.5) return fail("no falling snow");
     if (const char* fault = yard_fault(host, bare_yard, snowy_yard, marked_yard)) return fail(fault);
+    const double broken = breaks(host, snowy_yard);
+    std::printf("snow that breaks off far from the middle of the map: %.5f\n", broken);
+    if (broken > 0.0005) return fail("dark lines in the snow");
     if (after != plain) return fail("the picture did not go back to normal");
     std::puts("Snow draws, and leaves nothing behind.");
     return 0;

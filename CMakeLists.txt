@@ -210,6 +210,15 @@ if(BUILD_TESTING)
     target_include_directories(gta6master_native_build_test PRIVATE src)
     target_link_libraries(gta6master_native_build_test PRIVATE minhook)
     add_test(NAME native_build_is_hooked_next_to_tequila COMMAND gta6master_native_build_test)
+    # In a folder of its own: it has the name of a part of Tequila.
+    add_library(gta6master_key_reader_test MODULE tests/key_reader.cpp)
+    set_target_properties(gta6master_key_reader_test PROPERTIES OUTPUT_NAME tequila_native
+        LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/key_reader")
+    add_executable(gta6master_host_input_test tests/host_input.cpp src/host_input.cpp)
+    target_include_directories(gta6master_host_input_test PRIVATE src)
+    add_dependencies(gta6master_host_input_test gta6master_key_reader_test)
+    add_test(NAME menu_keeps_the_keys_from_tequila_native
+        COMMAND gta6master_host_input_test "$<TARGET_FILE:gta6master_key_reader_test>")
     add_executable(gta6master_snow_test tests/snow.cpp src/snow_render.cpp src/snow_tracks.cpp)
     target_link_libraries(gta6master_snow_test PRIVATE minhook d3d12 d3dcompiler dxguid)
     add_test(NAME snow_draws_and_leaves_nothing_behind COMMAND gta6master_snow_test)
