@@ -212,8 +212,8 @@ if(BUILD_TESTING)
     add_test(NAME native_build_is_hooked_next_to_tequila COMMAND gta6master_native_build_test)
     add_executable(gta6master_host_input_test tests/host_input.cpp src/host_input.cpp)
     target_include_directories(gta6master_host_input_test PRIVATE src)
-    # In a folder of their own: they have the names of parts of Tequila and Darner.
-    foreach(runner tequila darner)
+    # In a folder of their own: they have the names of parts of Tequila, Darner and Suspect.
+    foreach(runner tequila darner suspect)
         add_library(gta6master_${runner}_keys_test MODULE tests/key_reader.cpp)
         set_target_properties(gta6master_${runner}_keys_test PROPERTIES OUTPUT_NAME ${runner}_native
             LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/key_reader")
@@ -221,9 +221,9 @@ if(BUILD_TESTING)
         add_test(NAME menu_keeps_the_keys_from_${runner}_native
             COMMAND gta6master_host_input_test "$<TARGET_FILE:gta6master_${runner}_keys_test>")
     endforeach()
-    # Both press the same key.
+    # All press the same key.
     set_tests_properties(menu_keeps_the_keys_from_tequila_native menu_keeps_the_keys_from_darner_native
-        PROPERTIES RESOURCE_LOCK keyboard)
+        menu_keeps_the_keys_from_suspect_native PROPERTIES RESOURCE_LOCK keyboard)
     add_executable(gta6master_process_windows_test tests/process_windows.cpp)
     target_include_directories(gta6master_process_windows_test PRIVATE src)
     add_test(NAME loader_injects_into_the_game_not_its_launcher COMMAND gta6master_process_windows_test)

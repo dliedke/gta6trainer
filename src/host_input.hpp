@@ -9,12 +9,12 @@
 // imports are redirected to report no foreground window, the same state the
 // host sees after Alt+Tab.
 //
-// In Tequila's native build tequila_native.dll reads the input, and in Darner's
-// darner_native.dll, which has the same origin. They stop reading the
-// controllers too when they see no foreground window, and the menu needs
-// those (pad_filter keeps them from the game), so there only their
-// GetAsyncKeyState imports are redirected: every key and mouse button is up
-// while the menu is in front.
+// In Tequila's native build tequila_native.dll reads the input, in Darner's
+// darner_native.dll, which has the same origin, and in Suspect's, made from
+// Darner, suspect_native.dll. They stop reading the controllers too when they
+// see no foreground window, and the menu needs those (pad_filter keeps them
+// from the game), so there only their GetAsyncKeyState imports are redirected:
+// every key and mouse button is up while the menu is in front.
 namespace host_input {
 
 // Patches the import slots of the host executable, or of the native build's DLL.

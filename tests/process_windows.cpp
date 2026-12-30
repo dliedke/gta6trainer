@@ -2,6 +2,7 @@
 #include "process_windows.hpp"
 
 #include <cstdio>
+#include <fstream>
 
 #define CHECK(expr) do { if (!(expr)) { std::fprintf(stderr, "line %d: %s\n", __LINE__, #expr); return 1; } } while (false)
 
@@ -16,6 +17,24 @@ process_windows::Target target(const wchar_t* path) {
 
 bool injects(const wchar_t* path) { return process_windows::is_auto_attach_runner(target(path)); }
 bool known(const wchar_t* path) { return process_windows::is_known_runner(target(path).process_name); }
+
+// Suspect's launcher starts the game's program from one of the same name, which lies in a folder "native" too.
+int check_suspect() {
+    namespace fs = std::filesystem;
+    const fs::path root = fs::temp_directory_path() / (L"gta6trainer-suspect-" + std::to_wstring(GetCurrentProcessId()));
+    const fs::path starter = root / L"native" / L"suspect-native.exe";
+    const fs::path game = root / L"native" / L"native" / L"suspect-native.exe";
+    fs::create_directories(game.parent_path());
+    std::ofstream(game.parent_path() / L"suspect_native.dll") << "test";
+    const bool right = injects(game.c_str()) && !injects(starter.c_str()) &&
+        !injects((game.parent_path() / L"suspect-native-maker.exe").c_str());
+    std::error_code ignored;
+    fs::remove_all(root, ignored);
+    CHECK(right);
+    CHECK(!injects(game.c_str()) && !injects(L"suspect-native.exe"));
+    CHECK(known(game.c_str()) && !known(L"D:\\Games\\VIctory-Suspect-Launcher.exe"));
+    return 0;
+}
 
 // Whether the loader lists a window of this process with that class. The window has the game's title, stays
 // off the screen and never takes the focus.
@@ -48,7 +67,10 @@ int main() {
     CHECK(known(L"D:\\Games\\Darner\\darner.exe") && known(L"D:\\Games\\larp.exe") && known(L"victory.exe"));
     CHECK(!known(L"C:\\Windows\\explorer.exe") && !known(L"D:\\Games\\Darner\\darner-native.exe"));
 
+    if (const int failed = check_suspect()) return failed;
+
     CHECK(process_windows::is_waiting_window(L"hustler-waiting") && process_windows::is_waiting_window(L"tequila-waiting"));
+    CHECK(process_windows::is_waiting_window(L"suspect-waiting") && !lists_window_of_class(L"suspect-waiting"));
     CHECK(!process_windows::is_waiting_window(L"Americas") && !process_windows::is_waiting_window(L""));
     CHECK(!lists_window_of_class(L"hustler-waiting") && !lists_window_of_class(L"tequila-waiting"));
     CHECK(lists_window_of_class(L"gta6trainer-test-game"));

@@ -1,6 +1,6 @@
-// The keys the native builds of Tequila and Darner read: up while the menu is in front, untouched otherwise
+// The keys the native builds of Tequila, Darner and Suspect read: up while the menu is in front, untouched otherwise
 // and afterwards.
-//   host_input <tequila_native.dll or darner_native.dll>
+//   host_input <tequila_native.dll, darner_native.dll or suspect_native.dll>
 #include "host_input.hpp"
 #include "logger.hpp"
 

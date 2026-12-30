@@ -1,4 +1,4 @@
-// The native build of the game that Tequila and Darner run: it is told apart by its sections, the script
+// The native build of the game that Tequila, Darner and Suspect run: it is told apart by its sections, the script
 // update is found behind the runner's hook and both hooks run, and the pad objects are read and neutralised
 // without GameInput.
 #include "foreign_hook.hpp"
@@ -77,6 +77,26 @@ int check_image() {
     CHECK(size_in_header(with_sections(native_size, {game, data, code})) == native_size);
     // Darner shows mods the original's size.
     CHECK(size_in_header(with_sections(size, {game, data, code})) == native_size);
+    // Suspect shows them the original's number of sections too: the entry point and the imports are still in its
+    // own ones. Their places are the ones in its memory.
+    const auto with_hidden = [&](DWORD entry_point, DWORD imports) -> decltype(page)& {
+        with_sections(size, {game, data, code});
+        auto& nt = *reinterpret_cast<IMAGE_NT_HEADERS64*>(page + 0x80);
+        nt.FileHeader.NumberOfSections = 1;
+        nt.OptionalHeader.AddressOfEntryPoint = entry_point;
+        nt.OptionalHeader.NumberOfRvaAndSizes = IMAGE_NUMBEROF_DIRECTORY_ENTRIES;
+        nt.OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT] = {imports, 0x460};
+        return page;
+    };
+    CHECK(size_in_header(with_hidden(0x0B072000, 0x0B0715E8)) == native_size);
+    CHECK(size_in_header(with_hidden(0x1000, 0x0B0715E8)) == native_size - 0x1000);
+    CHECK(size_in_header(with_hidden(0x1000, 0x0AF00000)) == size);  // the original
+    CHECK(size_in_header(with_hidden(0xFFFFFFFF, 0xFFFFFFFF)) == size);
+    // A signature's place is one in the file, which can be longer than the image.
+    with_hidden(0x1000, 0x0AF00000);
+    reinterpret_cast<IMAGE_NT_HEADERS64*>(page + 0x80)->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_SECURITY] =
+        {size + 0x1000, 0x2000};
+    CHECK(size_in_header(page) == size);
     // A table that makes no sense: the number in the header counts, and nothing is read outside the page.
     CHECK(size_in_header(with_sections(size, {game, {0xFFFFF000, 0xFFFFFFFF}})) == size);
     with_sections(size, {game, data, code});
@@ -112,7 +132,7 @@ int check_script_update() {
         const auto found = script_update::find(text, native_build);
         CHECK(found.matches == 1 && found.offset == at && !found.hooked);
     }
-    // The hook of Tequila and Darner: a jump and seven nops.
+    // The hook of Tequila, Darner and Suspect: a jump and seven nops.
     text[at] = 0xE9;
     std::memset(text.data() + at + 5, 0x90, 7);
     const auto hooked = script_update::find(text, true);
