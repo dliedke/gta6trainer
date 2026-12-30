@@ -1,5 +1,6 @@
-// The keys Tequila's native build reads: up while the menu is in front, untouched otherwise and afterwards.
-//   host_input <tequila_native.dll>
+// The keys the native builds of Tequila and Darner read: up while the menu is in front, untouched otherwise
+// and afterwards.
+//   host_input <tequila_native.dll or darner_native.dll>
 #include "host_input.hpp"
 #include "logger.hpp"
 
@@ -86,7 +87,7 @@ int check(SHORT (*read_key)(int), HWND (*read_foreground)()) {
 
     CHECK(host_input::install(front ? front : other));
     CHECK(!usable || GetForegroundWindow() != front || !down());  // the menu is in front
-    // The controllers are only read while Tequila sees a window of its own in front.
+    // The controllers are only read while the runner sees a window of its own in front.
     CHECK(!usable || GetForegroundWindow() != front || read_foreground() == front);
     CHECK(host_input::uninstall());
     CHECK(!usable || down());
@@ -98,7 +99,7 @@ int check(SHORT (*read_key)(int), HWND (*read_foreground)()) {
 int wmain(int argc, wchar_t** argv) {
     CHECK(argc > 1);
     const HMODULE reader = LoadLibraryW(argv[1]);
-    CHECK(reader && GetModuleHandleW(L"tequila_native.dll") == reader);
+    CHECK(reader);
     const auto read_key = find<SHORT (*)(int)>(reader, "read_key");
     const auto read_foreground = find<HWND (*)()>(reader, "read_foreground");
     const auto key_import = find<void** (*)()>(reader, "key_import");
@@ -107,6 +108,6 @@ int wmain(int argc, wchar_t** argv) {
     press(true);
     const int result = check(read_key, read_foreground);
     press(false);
-    if (!result) std::puts("The menu keeps the keys from Tequila's native build, and gives them back.");
+    if (!result) std::puts("The menu keeps the keys from the native build, and gives them back.");
     return result;
 }

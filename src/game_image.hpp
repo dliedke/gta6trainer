@@ -2,23 +2,41 @@
 
 #include <windows.h>
 
+#include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <cstring>
 
 // How to recognize the supported game build (Scarlett 1.0.2.1) in memory. The runner maps the image
-// into its own process, so it is not always in the module list. Tequila's native PC renderer runs a
-// Windows build of the same image instead, made on the player's PC: every section of the game is at its
-// address, Tequila's own sections come after them, and only SizeOfImage tells the two apart.
+// into its own process, so it is not always in the module list. The native modes of Tequila and Darner
+// run a Windows build of the same image instead, made on the player's PC: every section of the game is at
+// its address, and the runner's own sections come after them. Only this tells the two apart. SizeOfImage is
+// not enough: Darner writes the original's number there in memory, because mods know the build by it.
 namespace game_image {
 
 inline constexpr DWORD timestamp = 0x6AF783D4;
 inline constexpr DWORD size = 0x0B06D000;
-inline constexpr DWORD native_build_adds = 0x01000000;  // At most; it was 0x6000 in Tequila 0.7.
+inline constexpr DWORD native_build_adds = 0x01000000;  // At most; it was 0x6000 in Tequila 0.7 and Darner 2026.12.24.
 
 inline bool is_native_build(DWORD image_size) noexcept { return image_size > size; }
 
-// `page` holds the first page of a memory allocation. Returns the game's SizeOfImage, 0 when it is not
-// the game.
+// Where the last section of the image ends, in whole pages; 0 when the table is not all in `page`.
+inline ULONGLONG sections_end(const std::uint8_t (&page)[0x1000], const IMAGE_NT_HEADERS64& nt,
+                              std::size_t nt_offset) noexcept {
+    const std::size_t table = nt_offset + offsetof(IMAGE_NT_HEADERS64, OptionalHeader) + nt.FileHeader.SizeOfOptionalHeader;
+    const std::size_t count = nt.FileHeader.NumberOfSections;
+    if (table > sizeof(page) || count > (sizeof(page) - table) / sizeof(IMAGE_SECTION_HEADER)) return 0;
+    ULONGLONG end = 0;
+    for (std::size_t index = 0; index < count; ++index) {
+        IMAGE_SECTION_HEADER section{};
+        std::memcpy(&section, page + table + index * sizeof(section), sizeof(section));
+        end = (std::max)(end, ULONGLONG{section.VirtualAddress} + section.Misc.VirtualSize);
+    }
+    return (end + 0xFFF) & ~ULONGLONG{0xFFF};
+}
+
+// `page` holds the first page of a memory allocation. Returns the size of the game's image with all of its
+// sections, 0 when it is not the game.
 inline DWORD size_in_header(const std::uint8_t (&page)[0x1000]) noexcept {
     IMAGE_DOS_HEADER dos{};
     std::memcpy(&dos, page, sizeof(dos));
@@ -27,9 +45,10 @@ inline DWORD size_in_header(const std::uint8_t (&page)[0x1000]) noexcept {
     IMAGE_NT_HEADERS64 nt{};
     std::memcpy(&nt, page + dos.e_lfanew, sizeof(nt));
     const DWORD image_size = nt.OptionalHeader.SizeOfImage;
-    return nt.Signature == IMAGE_NT_SIGNATURE && nt.OptionalHeader.Magic == IMAGE_NT_OPTIONAL_HDR64_MAGIC &&
-        nt.FileHeader.TimeDateStamp == timestamp && image_size >= size && image_size - size <= native_build_adds
-        ? image_size : 0;
+    if (nt.Signature != IMAGE_NT_SIGNATURE || nt.OptionalHeader.Magic != IMAGE_NT_OPTIONAL_HDR64_MAGIC ||
+        nt.FileHeader.TimeDateStamp != timestamp || image_size < size || image_size - size > native_build_adds) return 0;
+    const auto end = sections_end(page, nt, static_cast<std::size_t>(dos.e_lfanew));
+    return end > image_size && end - size <= native_build_adds ? static_cast<DWORD>(end) : image_size;
 }
 
 // The same for the image at `base`, 0 when nothing can be read there. The header is copied by the system,

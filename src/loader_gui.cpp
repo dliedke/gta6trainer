@@ -405,10 +405,10 @@ int find_auto_attach_row(const std::vector<process_windows::Target>& targets,
             [&](const auto& target) { return target.pid == check.first; });
     });
     const bool runner_found = std::any_of(targets.begin(), targets.end(),
-        [](const auto& target) { return process_windows::is_auto_attach_runner(target.process_name); });
+        [](const auto& target) { return process_windows::is_auto_attach_runner(target); });
     for (std::size_t row = 0; row < targets.size(); ++row) {
         const auto& target = targets[row];
-        if (runner_found ? !process_windows::is_auto_attach_runner(target.process_name)
+        if (runner_found ? !process_windows::is_auto_attach_runner(target)
                          : !process_windows::has_americas_title(target.title)) continue;
         const auto handled = auto_attach_handled.find(target.pid);
         if (loaded[row]) {

@@ -1,4 +1,4 @@
-// Stands in for tequila_native.dll, the part of Tequila's native build that reads the keys.
+// Stands in for tequila_native.dll and darner_native.dll, the parts of the native builds that read the keys.
 #include <windows.h>
 
 extern "C" void* __imp_GetAsyncKeyState;

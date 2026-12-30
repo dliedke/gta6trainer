@@ -447,7 +447,7 @@ bool initialize() {
     const auto image_size = game_image::size_at(GetCurrentProcess(), reinterpret_cast<const void*>(image_base));
     const bool native_build = game_image::is_native_build(image_size);
     gta6master_log::write("Supported GTA VI image located at base 0x" +
-        std::to_string(image_base) + (native_build ? " (Tequila's native build)." : "."));
+        std::to_string(image_base) + (native_build ? " (a native PC build)." : "."));
     if (!image_size || !find_runtime_signatures(image_base, native_build)) return false;
 
     set_status(L"Resolving Native handlers from the PE exception directory.");

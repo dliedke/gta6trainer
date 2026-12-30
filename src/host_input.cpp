@@ -114,9 +114,12 @@ bool install(HWND menu_window) {
     const HMODULE host = GetModuleHandleW(nullptr);
     if (!foreground || !key_state || !host) return false;
     g_menu.store(menu_window, std::memory_order_release);
-    if (const HMODULE native = GetModuleHandleW(L"tequila_native.dll")) {
+    const HMODULE tequila = GetModuleHandleW(L"tequila_native.dll");
+    const HMODULE native = tequila ? tequila : GetModuleHandleW(L"darner_native.dll");
+    if (native) {
         const auto patched = patch(native, "GetAsyncKeyState", key_state, &key_state_hook, g_key_state);
-        gta6master_log::write("Host key filter: " + patched + " of Tequila's native build patched.");
+        gta6master_log::write("Host key filter: " + patched + " of " + (tequila ? "Tequila" : "Darner") +
+            "'s native build patched.");
     } else {
         const auto patched = patch(host, "GetForegroundWindow", foreground, &foreground_hook, g_original);
         gta6master_log::write("Host foreground filter: " + patched + " patched.");

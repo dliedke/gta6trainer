@@ -1,5 +1,6 @@
-// Tequila's native build of the game: it is told apart by its size, the script update is found behind
-// Tequila's hook and both hooks run, and the pad objects are read and neutralised without GameInput.
+// The native build of the game that Tequila and Darner run: it is told apart by its sections, the script
+// update is found behind the runner's hook and both hooks run, and the pad objects are read and neutralised
+// without GameInput.
 #include "foreign_hook.hpp"
 #include "game_image.hpp"
 #include "logger.hpp"
@@ -15,6 +16,7 @@
 #include <cstdio>
 #include <cstring>
 #include <cwchar>
+#include <initializer_list>
 #include <iterator>
 #include <string_view>
 #include <vector>
@@ -55,6 +57,35 @@ int check_image() {
     CHECK(size_in_header(with(timestamp, size + native_build_adds + 0x1000)) == 0);
     CHECK(size_in_header(with(timestamp + 1, size)) == 0);
 
+    // The sections: the game's last one and the two the runner adds, as they are in the files.
+    struct Section { DWORD address, bytes; };
+    constexpr Section game{0x0B06C000, 0xDC}, data{0x0B06D000, 0x4D00}, code{0x0B072000, 0x100};
+    const auto with_sections = [&](DWORD image_size, std::initializer_list<Section> sections) -> decltype(page)& {
+        with(timestamp, image_size);
+        auto& nt = *reinterpret_cast<IMAGE_NT_HEADERS64*>(page + 0x80);
+        nt.FileHeader.SizeOfOptionalHeader = sizeof(IMAGE_OPTIONAL_HEADER64);
+        nt.FileHeader.NumberOfSections = static_cast<WORD>(sections.size());
+        auto* row = IMAGE_FIRST_SECTION(&nt);
+        for (const auto& section : sections) {
+            row->VirtualAddress = section.address;
+            row->Misc.VirtualSize = section.bytes;
+            ++row;
+        }
+        return page;
+    };
+    CHECK(size_in_header(with_sections(size, {game})) == size);
+    CHECK(size_in_header(with_sections(native_size, {game, data, code})) == native_size);
+    // Darner shows mods the original's size.
+    CHECK(size_in_header(with_sections(size, {game, data, code})) == native_size);
+    // A table that makes no sense: the number in the header counts, and nothing is read outside the page.
+    CHECK(size_in_header(with_sections(size, {game, {0xFFFFF000, 0xFFFFFFFF}})) == size);
+    with_sections(size, {game, data, code});
+    reinterpret_cast<IMAGE_NT_HEADERS64*>(page + 0x80)->FileHeader.NumberOfSections = 0xFFFF;
+    CHECK(size_in_header(page) == size);
+    with_sections(size, {game, data, code});
+    reinterpret_cast<IMAGE_NT_HEADERS64*>(page + 0x80)->FileHeader.SizeOfOptionalHeader = 0xFFFF;
+    CHECK(size_in_header(page) == size);
+
     // Memory another thread has just freed is no image, and no crash either.
     CHECK(size_at(GetCurrentProcess(), with(timestamp, size)) == size);
     void* const gone = VirtualAlloc(nullptr, 0x1000, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
@@ -81,7 +112,7 @@ int check_script_update() {
         const auto found = script_update::find(text, native_build);
         CHECK(found.matches == 1 && found.offset == at && !found.hooked);
     }
-    // Tequila's hook: a jump and seven nops.
+    // The hook of Tequila and Darner: a jump and seven nops.
     text[at] = 0xE9;
     std::memset(text.data() + at + 5, 0x90, 7);
     const auto hooked = script_update::find(text, true);
@@ -270,5 +301,5 @@ int check_pad() {
 
 int main() {
     if (check_image() || check_script_update() || check_hook_chain() || check_pad()) return 1;
-    std::puts("Tequila's native build is recognized, hooked next to Tequila, and its pad follows the menu.");
+    std::puts("The native build is recognized, hooked next to the runner, and its pad follows the menu.");
 }

@@ -315,7 +315,7 @@ bool install_native_build(std::uintptr_t image_base) {
         return false;
     }
     g_native_build.store(true, std::memory_order_release);
-    gta6master_log::write("Game pad filter: the pad objects of Tequila's native build are hooked; the game reads a neutral pad while the menu has focus.");
+    gta6master_log::write("Game pad filter: the pad objects of the native build are hooked; the game reads a neutral pad while the menu has focus.");
     return true;
 }
 

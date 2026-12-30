@@ -28,20 +28,39 @@ inline bool has_americas_title(const std::wstring& title) noexcept {
     return false;
 }
 
-// Known runner executables: vodka (larp), its fork Tequila, and VIctory.
+inline bool same_name(const std::wstring& left, const wchar_t* right) noexcept {
+    return CompareStringOrdinal(left.c_str(), -1, right, -1, TRUE) == CSTR_EQUAL;
+}
+
+// Known runner executables: vodka (larp), its fork Tequila, VIctory, and Darner.
 inline bool is_known_runner(const std::wstring& process_name) noexcept {
-    for (const wchar_t* name : {L"vodka.exe", L"tequila.exe", L"larp.exe", L"victory.exe"}) {
-        if (CompareStringOrdinal(process_name.c_str(), -1, name, -1, TRUE) == CSTR_EQUAL) return true;
+    for (const wchar_t* name : {L"vodka.exe", L"tequila.exe", L"larp.exe", L"victory.exe", L"darner.exe"}) {
+        if (same_name(process_name, name)) return true;
     }
     return false;
 }
 
-// The runners the loader injects into on its own.
-inline bool is_auto_attach_runner(const std::wstring& process_name) noexcept {
-    for (const wchar_t* name : {L"vodka.exe", L"tequila.exe"}) {
-        if (CompareStringOrdinal(process_name.c_str(), -1, name, -1, TRUE) == CSTR_EQUAL) return true;
-    }
-    return false;
+// Darner's native mode runs the game in a program of its own, native\darner.exe. The launcher that makes
+// it, which can take minutes, has the same name and windows too, but never this folder.
+inline bool is_native_darner(const std::wstring& path) {
+    const std::filesystem::path file(path);
+    return same_name(file.filename().wstring(), L"darner.exe") &&
+        same_name(file.parent_path().filename().wstring(), L"native");
+}
+
+// The runners the loader injects into on its own. Darner's classic mode is none of them: it replaces the
+// start of the game's script update, so the trainer could not start there.
+inline bool is_auto_attach_runner(const Target& target) {
+    return same_name(target.process_name, L"vodka.exe") || same_name(target.process_name, L"tequila.exe") ||
+        is_native_darner(target.path);
+}
+
+// The native modes show a window of this class while they prepare shaders, for minutes, in the process that
+// runs the game afterwards. It has the game's title, but the game has not begun: the runner's own hooks are
+// not in place yet, and when the trainer hooks the same functions first, the runner goes without its own.
+inline bool is_waiting_window(const wchar_t* class_name) noexcept {
+    return CompareStringOrdinal(class_name, -1, L"tequila-waiting", -1, TRUE) == CSTR_EQUAL ||
+        CompareStringOrdinal(class_name, -1, L"hustler-waiting", -1, TRUE) == CSTR_EQUAL;  // Darner's.
 }
 
 inline std::wstring process_path(HANDLE process) {
@@ -55,6 +74,8 @@ inline std::wstring process_path(HANDLE process) {
 inline BOOL CALLBACK collect_window(HWND window, LPARAM param) {
     if (!IsWindowVisible(window) || !GetWindowTextLengthW(window) ||
         GetWindow(window, GW_OWNER)) return TRUE;
+    wchar_t class_name[256]{};
+    if (GetClassNameW(window, class_name, 256) && is_waiting_window(class_name)) return TRUE;
 
     DWORD pid{};
     GetWindowThreadProcessId(window, &pid);
