@@ -16,6 +16,8 @@ public static class Gta6masterSmoke {
     [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint pid);
     [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr hwnd);
     [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr hwnd,uint message,IntPtr wparam,IntPtr lparam);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern bool SetProp(IntPtr hwnd,string name,IntPtr value);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr RemoveProp(IntPtr hwnd,string name);
     [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hwnd,out WindowRect rect);
     [DllImport("user32.dll")] private static extern IntPtr SendMessage(IntPtr hwnd,uint message,IntPtr wparam,IntPtr lparam);
     public static IntPtr FindMenu(uint wantedPid) {
@@ -60,6 +62,12 @@ function Toggle-TestMenu {
     if ($menu -eq [IntPtr]::Zero -or -not [Gta6masterSmoke]::PostMessage($menu, 0x8001, [IntPtr]::Zero, [IntPtr]::Zero)) {
         throw 'Could not send the test menu toggle.'
     }
+}
+
+function Get-MenuSize {
+    $size = [Gta6masterSmoke+WindowRect]::new()
+    if (-not [Gta6masterSmoke]::GetWindowRect((Find-TestMenu), [ref]$size)) { return 'none' }
+    return "$($size.Right - $size.Left)x$($size.Bottom - $size.Top)"
 }
 
 function Run-Loader {
@@ -118,6 +126,17 @@ try {
     if ([Gta6masterSmoke]::HitTest($menu,$bounds.Left+80,$bounds.Top+100) -ne 1) {
         throw 'The menu body should remain available to mouse controls.'
     }
+    # The game's window can come to a display with another scale at any time: the open menu follows.
+    $fullSize = Get-MenuSize
+    if (-not [Gta6masterSmoke]::SetProp($hostProcess.MainWindowHandle, 'gta6master.test.dpi', [IntPtr]48)) {
+        throw 'Could not set the test DPI.'
+    }
+    Wait-Until {
+        (Get-Content -LiteralPath $logFile -Raw).Contains('Menu size: 420x390 at 50%.') -and
+        (Get-MenuSize) -ne $fullSize
+    } 'The menu did not follow the display to a smaller scale.'
+    [void][Gta6masterSmoke]::RemoveProp($hostProcess.MainWindowHandle, 'gta6master.test.dpi')
+    Wait-Until { (Get-MenuSize) -eq $fullSize } 'The menu did not get its size back.'
     Toggle-TestMenu
     Wait-Until { -not [Gta6masterSmoke]::IsWindowVisible((Find-TestMenu)) } 'The menu did not close.'
     Toggle-TestMenu

@@ -759,6 +759,9 @@ bool favorite_star(bool favorite, const char* tooltip) {
 
 #if defined(GTA6MASTER_TESTING)
 std::atomic<bool> test_visibility_override{};
+bool shown_by_test() { return test_visibility_override.load(); }
+#else
+constexpr bool shown_by_test() { return false; }
 #endif
 
 // Client rectangle of the menu's X button. The header strip is a drag area (HTCAPTION),
@@ -835,12 +838,11 @@ public:
         class_registered_ = RegisterClassW(&cls) != 0;
         if (!class_registered_) return false;
 
-        dpi_scale_ = static_cast<float>(GetDpiForWindow(game)) / USER_DEFAULT_SCREEN_DPI;
-        if (dpi_scale_ <= 0) dpi_scale_ = 1.0f;
-        width_ = std::min(static_cast<int>(840 * dpi_scale_),
-            static_cast<int>(GetSystemMetrics(SM_CXSCREEN) * 0.72f));
-        height_ = std::min(static_cast<int>(780 * dpi_scale_),
-            static_cast<int>(GetSystemMetrics(SM_CYSCREEN) * 0.84f));
+        const auto size = size_for(game);
+        dpi_scale_ = size.scale;
+        width_ = size.width;
+        height_ = size.height;
+        log_size();
         load_preferences();
         // Layered for the menu opacity setting (whole-window alpha; works with the blt-model swap chain).
         window_ = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_LAYERED, gta6master_window_class,
@@ -909,8 +911,66 @@ public:
             gta6master_log::write("No system menu font was found. ImGui will use its default font and English labels.");
         }
         refresh_language();
-        ImGui::StyleColorsDark();
-        auto& style = ImGui::GetStyle();
+        apply_style();
+        win32_ready_ = ImGui_ImplWin32_Init(window_);
+        dx11_ready_ = win32_ready_ && ImGui_ImplDX11_Init(device_.Get(), device_context_.Get());
+        return dx11_ready_;
+    }
+
+    struct Size {
+        float scale{1.0f};
+        int width{};
+        int height{};
+        bool operator==(const Size&) const = default;
+    };
+
+    // The menu's scale and size for the display the game's window is on.
+    static Size size_for(HWND game) {
+        UINT dpi = GetDpiForWindow(game);
+#if defined(GTA6MASTER_TESTING)
+        // Stands in for a display with another scale (tests/smoke.ps1).
+        if (const auto test_dpi = GetPropW(game, L"gta6master.test.dpi"))
+            dpi = static_cast<UINT>(reinterpret_cast<UINT_PTR>(test_dpi));
+#endif
+        Size size;
+        if (dpi) size.scale = static_cast<float>(dpi) / USER_DEFAULT_SCREEN_DPI;
+        size.width = static_cast<int>(840 * size.scale);
+        size.height = static_cast<int>(780 * size.scale);
+        MONITORINFO monitor{sizeof(MONITORINFO)};
+        if (GetMonitorInfoW(MonitorFromWindow(game, MONITOR_DEFAULTTONEAREST), &monitor)) {
+            const auto& screen = monitor.rcMonitor;
+            size.width = std::min(size.width, static_cast<int>((screen.right - screen.left) * 0.72f));
+            size.height = std::min(size.height, static_cast<int>((screen.bottom - screen.top) * 0.84f));
+        }
+        return size;
+    }
+
+    void log_size() const {
+        gta6master_log::write("Menu size: " + std::to_string(width_) + "x" + std::to_string(height_) + " at " +
+            std::to_string(static_cast<int>(std::lround(dpi_scale_ * 100.0f))) + "%.");
+    }
+
+    // The game's window can be on another display while the trainer starts than later: a TV that is
+    // switched off hands its windows to the next display, and takes them back. A scale read only once
+    // left the menu and its messages tiny on a 4K TV.
+    void follow_display(HWND game) {
+        if (!GetDpiForWindow(game)) return;  // The window has just been closed.
+        const auto size = size_for(game);
+        if (size == Size{dpi_scale_, width_, height_}) return;
+        dpi_scale_ = size.scale;
+        width_ = size.width;
+        height_ = size.height;
+        log_size();
+        apply_style();
+        if (!IsWindowVisible(window_)) return;  // open and show_overlay use the new size.
+        if (overlay_active_) show_overlay(game);
+        else place_menu(game, SWP_NOACTIVATE);
+    }
+
+    // Always from ImGui's own values: ScaleAllSizes multiplies what is there.
+    void apply_style() {
+        ImGuiStyle style;
+        ImGui::StyleColorsDark(&style);
         style.FontScaleDpi = dpi_scale_;
         style.FontSizeBase = 16.0f;
         style.WindowPadding = ImVec2(20, 16);
@@ -957,9 +1017,7 @@ public:
         style.Colors[ImGuiCol_SliderGrabActive] = ImVec4(0.42f, 0.83f, 0.86f, 1.0f);
         style.Colors[ImGuiCol_NavHighlight] = ImVec4(0.28f, 0.77f, 0.82f, 0.8f);
         style.ScaleAllSizes(dpi_scale_);
-        win32_ready_ = ImGui_ImplWin32_Init(window_);
-        dx11_ready_ = win32_ready_ && ImGui_ImplDX11_Init(device_.Get(), device_context_.Get());
-        return dx11_ready_;
+        ImGui::GetStyle() = style;
     }
 
     void run(HWND game, HANDLE stop) {
@@ -980,6 +1038,7 @@ public:
                 TranslateMessage(&message);
                 DispatchMessageW(&message);
             }
+            follow_display(game);
             // Infinite Focus switched by a Lua script: the hook belongs to this thread.
             if (!focus_lock::apply_request()) game_features::report_status(Text::InfiniteFocusFailed);
             // Game speeds above 1x: the frame timer hook also belongs to this thread.
@@ -1040,11 +1099,6 @@ public:
                     if (FAILED(draw())) break;
                 }
             } else if (IsWindowVisible(window_)) {
-#if defined(GTA6MASTER_TESTING)
-                const bool test_override = test_visibility_override.load();
-#else
-                constexpr bool test_override = false;
-#endif
                 // While a text field has focus, the menu keys (Insert, Home, End, Delete...) edit
                 // the text instead of closing the menu. Esc still clears or closes.
                 // The same while the option hotkey dialog waits for a key.
@@ -1058,7 +1112,7 @@ public:
                     close_requested_) {
                     close_requested_ = false;
                     close(game);
-                } else if (!test_override &&
+                } else if (!shown_by_test() &&
                            (IsIconic(game) || (foreground != window_ && foreground != game))) {
                     ShowWindow(window_, SW_HIDE);
                 } else if (FAILED(draw())) {
@@ -1902,21 +1956,29 @@ private:
         RemovePropW(window_, L"gta6master.speedometer.overlay");
         set_window_interactive(true);
         set_gamepad_navigation(controller_shortcut_);
-        if (!resize_window(width_, height_)) return;
+        if (!place_menu(game)) return;
+        SetForegroundWindow(window_);
+        refresh_language();
+        if (!was_open) lua_scripts::emit_event("menu.open");
+        draw();
+    }
+
+    // Shows the menu in its full size over the middle of the game.
+    bool place_menu(HWND game, UINT flags = 0) {
+        if (!resize_window(width_, height_)) return false;
+        // The test host's place is off the screen, and the menu stays there with it.
+        if (shown_by_test())
+            return SetWindowPos(window_, nullptr, 0, 0, width_, height_, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
         RECT bounds{};
-        if (!GetWindowRect(game, &bounds)) return;
+        if (!GetWindowRect(game, &bounds)) return false;
         MONITORINFO monitor{sizeof(MONITORINFO)};
-        if (!GetMonitorInfoW(MonitorFromWindow(game, MONITOR_DEFAULTTONEAREST), &monitor)) return;
+        if (!GetMonitorInfoW(MonitorFromWindow(game, MONITOR_DEFAULTTONEAREST), &monitor)) return false;
         const auto& work = monitor.rcWork;
         const auto x = std::clamp((bounds.left + bounds.right - width_) / 2,
             work.left, std::max(work.left, work.right - width_));
         const auto y = std::clamp((bounds.top + bounds.bottom - height_) / 2,
             work.top, std::max(work.top, work.bottom - height_));
-        SetWindowPos(window_, HWND_NOTOPMOST, x, y, width_, height_, SWP_SHOWWINDOW);
-        SetForegroundWindow(window_);
-        refresh_language();
-        if (!was_open) lua_scripts::emit_event("menu.open");
-        draw();
+        return SetWindowPos(window_, HWND_NOTOPMOST, x, y, width_, height_, SWP_SHOWWINDOW | flags);
     }
 
     // Gamepad navigation only while the menu is open: the speedometer overlay is drawn by the
